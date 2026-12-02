@@ -133,3 +133,35 @@ Tổng: **87 mục B** trong 6 menu A được nhìn thấy tại phiên hiện 
 - Đã bổ sung chức năng gridinfo/gridrow có giới hạn cho Windows AI Bridge v0.6.2 tại commit `5e9ba86b5ea31cc4af4dc13e105ae52bd58aee12`; Linux và Windows CI PASS, nhánh `stable-agent` đã được promote. Tuy nhiên **hai lần `agent.update` trên máy trả `WAB_UPDATE_V1 BLOCKED`** ở commit cũ `b90ad485`, do đó bản mới **chưa được cài lên máy** và không được báo hoàn tất kiểm chứng record. Không tự suy đoán nguyên nhân BLOCKED nếu chưa xem log nội bộ.
 
 **Bước cần thực hiện khi bridge được nâng cấp thành công:** đọc `browser.controls` để thấy `kind:gridinfo` và `kind:gridrow`, click row Master (chỉ sau khi kiểm tra `OnSelectRow` không biến đổi dữ liệu), đọc lại số dòng/selected-state các grid rồi test master multiselect ở module `hosochungtu`; trả giao diện về trạng thái ban đầu.
+
+
+## Nghiệm thu Chrome thật: Master/Detail và Multiselect (2026-12-02, Windows AI Bridge v0.6.3)
+
+**Đã test live trên Chrome đang đăng nhập** tại `http://localhost/ancotrading/Default-Security.aspx`, không chỉ đọc source. Bridge được cập nhật từ v0.6.1 lên v0.6.2, sau đó v0.6.3; cập nhật đều nhận `WAB_UPDATE_V1 UPDATED`. Bản v0.6.3 trên Windows xác nhận `agent.status.version=0.6.3`, `browser.controls` hỗ trợ `gridinfo`, `gridrow`, `gridcheck` (checkbox jqGrid); CI Linux/Windows PASS (commit bridge `d34ad869a3e4128952ac46359d367b54cb6cb6fa`).
+
+### YC cập nhật SP — Master một chọn, hai Detail
+
+- Master `grid_ds_yeucaucapnhat`: **20 dòng đang hiển thị** trên trang, `multiselect no`. Ban đầu `0 selected`.
+- Click trực tiếp dòng Master thứ 1: Bridge trả `CONTROL_CLICKED`; đọc lại `browser.controls` thấy **dòng 1 được chọn**, Detail `grid_ds_yeucaucapnhatDH` có **20 dòng đang hiển thị**.
+- Click dòng Master thứ 2: quan sát trạng thái **dòng 2 được chọn**, dòng 1 bỏ chọn; Detail `grid_ds_yeucaucapnhatDH` tiếp tục hiện 20 dòng trong snapshot mới.
+- Click tab con **Các thay đổi khác**: `grid_ds_yeucaucapnhatDH2` hiện **20 dòng đang hiển thị**, Master vẫn chọn dòng 2. Cả hai tab con đã được chuyển/xác nhận bằng grid ID thực tế.
+- **Không kết luận dữ liệu chi tiết hai record giống nhau** chỉ vì số dòng hiển thị cùng bằng 20; Bridge chỉ trả cấu trúc, vị trí và số lượng, không đọc giá trị từng dòng.
+
+### Hồ sơ chứng từ — Master Multiselect, Detail theo dòng tương tác gần nhất
+
+- Đi theo menu A **CHỨNG TỪ** → menu B **HỒ SƠ**. Master `grid_ds_hosochungtu`: **100 dòng đang hiển thị**, `multiselect yes`, ban đầu `0 selected`.
+- Click dòng Master thứ 1 bằng `gridrow`: Master có **1 selected**, Detail `grid_ds_chitiethsct` có **9 dòng đang hiển thị**.
+- Click dòng Master thứ 2 bằng `gridrow`: Master vẫn **1 selected** (dòng 1 bị bỏ chọn, dòng 2 được chọn), Detail `grid_ds_chitiethsct` đổi sang **19 dòng**.
+- Click checkbox dòng 1 bằng `gridcheck` trong khi checkbox dòng 2 đang tích: Master lên **2 selected**; cả checkbox dòng 1 và dòng 2 đều có `[checked]`, Detail `grid_ds_chitiethsct` đổi thành **9 dòng**. Như vậy Master thực sự hỗ trợ chọn nhiều bằng checkbox, nhưng Detail đang theo dòng vừa tương tác, **không gộp toàn bộ record được tick**.
+- Click bỏ checkbox dòng 1 rồi dòng 2 để trả Master về **0 selected**; ảnh chụp trạng thái qua `browser.controls` xác nhận 0 selected, cả checkbox 1 và 2 unchecked. Sau đó sử dụng menu A/B để trở lại tab **YC cập nhật SP** và xác minh Master/Detail của module này hiện lại. Không lưu, xóa, hiệu lực, gửi mail hay thay đổi dữ liệu nghiệp vụ.
+- Hành vi chọn nhiều **chưa trực tiếp đọc mảng `selarrrow` từ DOM**; đã xác minh bằng checkbox/selected count và đối chiếu source `Views/hosochungtu/master.ascx`: thao tác gửi mail hàng loạt dùng `selarrrow`, `OnSelectRow(ids)` của Detail dùng ID dòng vừa nhấp.
+
+### Quy tắc kỹ thuật thực chứng cho AI sau
+
+- Đọc `browser.controls` sau mỗi lần click để lấy `pageToken` mới; ID điều khiển và vị trí có thể thay đổi.
+- `gridinfo` báo **số dòng đang hiện trong DOM**, không đại diện tổng bản ghi máy chủ; `gridrow` dùng để click dòng, `gridcheck` dùng để tick/bỏ tick trong lưới Multiselect. Click dòng và tick checkbox **khác nhau**, phải kiểm chứng từng trường hợp.
+- Tab có nhãn `Loading…` có thể vẫn hiện khi dữ liệu các grid đã tồn tại; ưu tiên bằng chứng sau khi tải từ grid ID/row count.
+- Một số nhãn liên kết chứa `CẬP NHẬT` bị cơ chế an toàn `browser.click` chặn (`ACTION_BLOCKED`) dù chỉ là tab điều hướng. Có thể dùng lại menu A → B, khi B là `kind:module`, để chuyển sang tab hiện hữu; không vượt chặn bằng script tùy ý.
+- `Where implemented:` khung jqGrid `jqGrid.ascx`; module YC cập nhật `Views/yeucaucapnhat/master.ascx`, `donghang.ascx`, `donghangLog.ascx`, `inc-yeucaucapnhat.aspx`; module Hồ sơ `Views/hosochungtu/master.ascx`, `inc-hosochungtu.aspx`; Windows Bridge `extension/background.js`.
+
+**Kết luận:** quy tắc phổ biến Master → Detail đã xác nhận thực tế trong hai module. Với master multiselect, **không áp đặt** detail lọc theo toàn bộ `selarrrow` nếu module thực tế chỉ cập nhật theo `OnSelectRow(ids)`. Luôn tự kiểm chứng trước mỗi module mới.
