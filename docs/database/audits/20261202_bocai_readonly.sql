@@ -1,60 +1,89 @@
--- AncoTrading / DB test: đối chiếu danh mục Bộ/Cái với quy tắc in Hải quan.
--- Chỉ SELECT, không thay đổi dữ liệu. Chưa chạy trên database thật.
--- Giữ các truy vấn tách biệt: chưa xác nhận md_bo_detail luôn tham chiếu mã bộ con.
+-- AncoTrading / DB TEST: khảo sát cấu tạo Bộ/Cái theo (ma_bo, ma_bo_cha).
+-- Chỉ SELECT; KHÔNG thay đổi dữ liệu. Chưa chạy trực tiếp trên SQL Server test.
+-- Nguồn nghiệp vụ: xác nhận của người quản lý từ màn hình Bộ/Cái 02/12/2026:
+--    X1 thuộc S6 có hai dòng md_bo_detail '02', '03', soluong đang để trống.
+--    Hai dòng này là 2 cái (không phải 0). X1 thuộc S5/S4 có bản ghi
+--    master riêng; KHÔNG gộp chi tiết của các X1 thuộc bộ cha khác nhau.
+-- Chi tiết trên màn hình Controllers/Md_bo_chitietController.ashx
+-- lấy theo md_bo_id (cateId), không lọc hoatdong ở hàm load().
 SET NOCOUNT ON;
 
--- 1. Tổng số thành phần cấp trực tiếp của từng bộ còn hoạt động.
--- Không được coi tổng này luôn là tổng số cái cuối cùng nếu bộ chứa bộ con.
-SELECT TOP (200)
-       b.md_bo_id,
+-- 1. Bằng chứng cụ thể: X1/S6, X1/S5 và X1/S4 là các master riêng.
+--    Cột so_luong_trong_db NULL được hiển thị rõ để phân biệt với 0.
+SELECT b.md_bo_id,
        b.ma_bo,
        b.ma_bo_cha,
        b.ten_bo,
-       COUNT(d.md_bo_chitiet_id) AS so_dong_thanh_phan_con_hoat_dong,
-       SUM(CASE WHEN d.md_bo_chitiet_id IS NULL THEN 0 ELSE ISNULL(d.soluong, 0) END)
-           AS tong_so_luong_cap_truc_tiep
+       d.md_bo_detail AS ma_cai,
+       d.soluong AS so_luong_trong_db,
+       d.hoatdong AS trang_thai_chi_tiet,
+       CASE WHEN d.md_bo_chitiet_id IS NULL THEN 0
+            WHEN d.soluong IS NULL THEN 1
+            ELSE d.soluong END AS so_cai_theo_dong
 FROM dbo.md_bo AS b
-LEFT JOIN dbo.md_bo_chitiet AS d
-    ON d.md_bo_id = b.md_bo_id AND d.hoatdong = 1
+LEFT JOIN dbo.md_bo_chitiet AS d ON d.md_bo_id = b.md_bo_id
+WHERE b.ma_bo = 'X1' AND b.ma_bo_cha IN ('S6', 'S5', 'S4')
+ORDER BY b.ma_bo_cha DESC, b.md_bo_id, d.md_bo_detail;
+
+-- 2. Thống kê TỪNG master. COUNT(d.id) đếm số dòng mã cái
+--    kể cả d.soluong IS NULL. Không dùng SUM(ISNULL(d.soluong, 0))
+--    vì sẽ cho kết quả 0 ở ví dụ X1/S6.
+--    Hai số đo: tất cả dòng mà UI load() trả về, và dòng hoatdong=1.
+SELECT b.md_bo_id,
+       b.ma_bo,
+       b.ma_bo_cha,
+       b.ten_bo,
+       COUNT(d.md_bo_chitiet_id) AS so_dong_ma_cai_ui,
+       SUM(CASE WHEN d.md_bo_chitiet_id IS NOT NULL AND d.hoatdong = 1
+                THEN 1 ELSE 0 END) AS so_dong_hoat_dong,
+       SUM(CASE WHEN d.md_bo_chitiet_id IS NULL THEN 0
+                WHEN d.soluong IS NULL THEN 1
+                ELSE d.soluong END) AS tong_cai_moi_dong_null_la_1,
+       SUM(CASE WHEN d.md_bo_chitiet_id IS NOT NULL AND d.soluong IS NULL
+                THEN 1 ELSE 0 END) AS so_dong_soluong_null
+FROM dbo.md_bo AS b
+LEFT JOIN dbo.md_bo_chitiet AS d ON d.md_bo_id = b.md_bo_id
 WHERE b.hoatdong = 1
 GROUP BY b.md_bo_id, b.ma_bo, b.ma_bo_cha, b.ten_bo
-ORDER BY b.ma_bo, b.ma_bo_cha;
+ORDER BY b.ma_bo_cha, b.ma_bo, b.md_bo_id;
 
--- 2. Mã bộ trùng trong master (nếu có, không được JOIN theo mã mà không giới hạn).
-SELECT ma_bo, COUNT(*) AS so_dong
+-- 3. So sánh cấu tạo cấp trực tiếp với hệ số trong BÁO GIÁ.
+--    Đây chỉ là đối chiếu X1-X6: chưa tự động thay thế hệ số in bởi count.
+--    Nếu có dòng d.soluong > 1 cần xác nhận cách tính trước khi triển khai.
+WITH BoX AS (
+    SELECT b.md_bo_id, b.ma_bo, b.ma_bo_cha, b.ten_bo,
+           COUNT(d.md_bo_chitiet_id) AS so_dong,
+           SUM(CASE WHEN d.md_bo_chitiet_id IS NULL THEN 0
+                    WHEN d.soluong IS NULL THEN 1
+                    ELSE d.soluong END) AS tong_cai,
+           CASE WHEN b.ma_bo IN ('X1', 'X2', 'X3') THEN 2
+                WHEN b.ma_bo IN ('X4', 'X5') THEN 3
+                WHEN b.ma_bo = 'X6' THEN 4 END AS he_so_bao_gia
+    FROM dbo.md_bo AS b
+    LEFT JOIN dbo.md_bo_chitiet AS d ON d.md_bo_id = b.md_bo_id
+    WHERE b.ma_bo IN ('X1', 'X2', 'X3', 'X4', 'X5', 'X6')
+      AND b.hoatdong = 1
+    GROUP BY b.md_bo_id, b.ma_bo, b.ma_bo_cha, b.ten_bo
+)
+SELECT md_bo_id, ma_bo, ma_bo_cha, ten_bo,
+       so_dong, tong_cai, he_so_bao_gia,
+       CASE WHEN tong_cai = he_so_bao_gia THEN 'KHOP'
+            ELSE 'KHAC' END AS doi_chieu
+FROM BoX
+ORDER BY CASE WHEN tong_cai = he_so_bao_gia THEN 1 ELSE 0 END,
+         ma_bo, ma_bo_cha, md_bo_id;
+
+-- 4. Kiểm tra có nhiều master trùng đúng cặp (ma_bo, ma_bo_cha) hay không.
+--    Trùng ma_bo NHƯNG KHÁC ma_bo_cha là hợp lệ theo quy tắc mới xác nhận.
+SELECT ma_bo, ma_bo_cha, COUNT(*) AS so_master
 FROM dbo.md_bo
-WHERE hoatdong = 1 AND NULLIF(LTRIM(RTRIM(ma_bo)), '') IS NOT NULL
-GROUP BY ma_bo
+WHERE hoatdong = 1
+GROUP BY ma_bo, ma_bo_cha
 HAVING COUNT(*) > 1
-ORDER BY so_dong DESC, ma_bo;
+ORDER BY so_master DESC, ma_bo, ma_bo_cha;
 
--- 3. Khảo sát mã 'Thuộc bộ' có tồn tại trong danh mục mã bộ cha hay không.
--- Kết quả không đủ để khẳng định quan hệ lồng nhau có tính nhân số lượng.
-SELECT TOP (100) b.ma_bo, b.ma_bo_cha, b.ten_bo
-FROM dbo.md_bo AS b
-WHERE b.hoatdong = 1
-  AND NULLIF(LTRIM(RTRIM(b.ma_bo_cha)), '') IS NOT NULL
-  AND NOT EXISTS (
-      SELECT 1 FROM dbo.md_bo AS parent
-      WHERE parent.hoatdong = 1 AND parent.ma_bo = b.ma_bo_cha
-  )
-ORDER BY b.ma_bo;
-
--- 4. Các mã 'Mã cái' có thể khớp với một mã bộ khác.
--- Chỉ là ứng viên quan hệ cấu tạo lồng, KHÔNG tự động nhân tổng hay sửa danh mục.
-SELECT TOP (100)
-       parent.ma_bo AS ma_bo_hien_tai,
-       detail.md_bo_detail AS ma_cai_thanh_phan,
-       detail.soluong,
-       child.ma_bo AS ma_bo_trung_ma_cai
-FROM dbo.md_bo_chitiet AS detail
-INNER JOIN dbo.md_bo AS parent ON parent.md_bo_id = detail.md_bo_id
-INNER JOIN dbo.md_bo AS child ON child.ma_bo = detail.md_bo_detail
-WHERE detail.hoatdong = 1 AND parent.hoatdong = 1 AND child.hoatdong = 1
-ORDER BY parent.ma_bo, detail.md_bo_detail;
-
--- 5. Phân bố mã Bộ/Cái tại ký tự thứ 10-11 của mã sản phẩm.
--- Đây là cách lấy mã của hàm LaySLCaiChoTungMaHang(); chưa khẳng định khớp md_bo.ma_bo.
+-- 5. Phân bố mã Bộ/Cái ở vị trí 10-11 của mã sản phẩm.
+--    Cách xác định ngữ cảnh S4/S5/S6 của mã hàng hiện CHƯA được kiểm chứng.
 SELECT TOP (100)
        CASE WHEN LEN(sp.ma_sanpham) >= 11
             THEN UPPER(SUBSTRING(sp.ma_sanpham, 10, 2)) ELSE '(SHORT)' END AS code_bocai,
