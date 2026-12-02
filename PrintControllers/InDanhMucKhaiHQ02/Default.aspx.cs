@@ -533,6 +533,9 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
         List<int> lstGW = new List<int>();
         List<int> lstCBM = new List<int>();
 
+        // Nạp cấu tạo X1-X6 theo một bộ S bất kỳ một lần cho toàn bộ mẫu in.
+        var xPieceCounts = BoCaiPieceCount.LoadXPieceCountsUnderAnyS();
+
         foreach (DataRow g_it in data_dh.Rows)
         {
             /*decimal cont20, cont40, cont40hc, contle, cont45;
@@ -661,7 +664,7 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
                 double soLuong = double.Parse(g_dt["soluong"].ToString());
                 string maSanPham = g_dt["ma_sanpham"].ToString();
                 ir.CreateCell(4).SetCellValue(soLuong);
-                ir.CreateCell(5).SetCellValue(BoCaiPieceCount.GetTotalPieces(maSanPham, soLuong));
+                ir.CreateCell(5).SetCellValue(BoCaiPieceCount.GetTotalPieces(maSanPham, soLuong, xPieceCounts));
                 ir.CreateCell(6).SetCellValue(g_dt["ten_dvt"].ToString());
                 ir.CreateCell(7).SetCellValue(double.Parse(g_dt["gia"].ToString()));
                 ir.CreateCell(8).SetCellValue(double.Parse(g_dt["thanhtien"].ToString()));
