@@ -69,6 +69,7 @@ jobs:
                       print("RESULT: " + ("BUNDLE_COUNTS_FAIL" if failed else "BUNDLE_COUNTS_PASS"))
                       sys.exit(1 if failed else 0)
           except pymssql.Error as e:
-              print("RESULT: TEST_SQL_FAILED", type(e).__name__)
+              code = e.args[0] if e.args and isinstance(e.args[0], int) else "unknown"
+              print("RESULT: TEST_SQL_FAILED", type(e).__name__, "driver_code=", code)
               sys.exit(2)
           PY
