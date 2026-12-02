@@ -94,3 +94,31 @@ Tổng: **87 mục B** trong 6 menu A được nhìn thấy tại phiên hiện 
 - Chưa đọc giá trị thực tế của bảng/field, chưa thử lọc, lưu, xóa, hiệu lực, gửi form hoặc tác vụ nghiệp vụ. Không suy luận rằng nhãn input khẳng định luồng làm việc bên dưới.
 
 **Where implemented:** Default-Security.aspx: handler click nhóm A, div.items cho B và hàm add_tab(name,url). Module con được nạp từ URL lưu trong cấu hình menu. Khi cần nghiệp vụ sâu, tra đúng menu mapping và source module tương ứng thay vì đoán từ nhãn.
+
+## Bổ sung: mô hình Master/Detail Grid, filter AND, multiselect (2026-12-02)
+
+**Phạm vi:** AncoTrading WebForms dùng `jqGrid.ascx`. **Nguồn:** người vận hành mô tả quy tắc sử dụng; mã nguồn `master` đối chiếu 2026-12-02. **Giới hạn:** phiên kiểm chứng này chỉ đọc repository, CHƯA tương tác với Chrome/Windows AI Bridge hoặc kiểm tra phản hồi backend trực tiếp.
+
+### Quy tắc thao tác do người vận hành xác nhận
+
+- Trong module có **một master grid** và có thể **nhiều detail grid** tương ứng. Mỗi grid có các lệnh riêng tại **footer/pager**.
+- Mỗi grid có ô lọc theo từng cột ở header; nhiều điều kiện trong cùng grid áp dụng logic **AND**.
+- Nhấp record master làm detail grid tải nội dung liên quan; với master multiselect, người vận hành chỉ ra cơ chế jqGrid `selarrrow` để lấy **tập ID được chọn** (chú ý cách viết chuẩn là **`selarrrow`**, không phải `selarrow`).
+- **Không được kết luận chỉ từ cấu hình `MultiSelect="true"` rằng tất cả detail grid sẽ lấy toàn bộ ID được chọn**; phải đọc `OnSelectRow`, `OnSelectAll` (nếu có), `beforeRequest`, `postData` và endpoint mỗi grid.
+
+### Đối chiếu mã nguồn (đã kiểm chứng tĩnh)
+
+1. **Khung grid chung:** `jqGrid.ascx` dựng `<table id="...">` cùng `-pager`, gọi `jqGrid('navGrid', '#...-pager', ...)`; khởi tạo `multiselect` từ `MultiSelect`, `onSelectRow` từ `OnSelectRow`, `filterToolbar({stringResult: true, searchOnEnter:false})` khi bật `FilterToolbar`.
+2. **Filter AND:** `jQuery/jQGrid/src/grid.custom.js -> filterToolbar` đặt mặc định `groupOp:'AND'`, ghép các ô header thành JSON `filters` với `rules`. `App_Code/jqGridHelper/Filter.cs -> CreateFilter/ToScript` lấy `groupOp` để tạo điều kiện backend. Logic AND ở đây chỉ nói về các điều kiện lọc trong *cùng một grid*.
+3. **Một master + hai detail, single select:** `Views/yeucaucapnhat/inc-yeucaucapnhat.aspx` gắn `master:phieuyc`, `detail:donghang`, `detail:log`; `Views/yeucaucapnhat/master.ascx` đặt `MultiSelect="false"`, trong `OnSelectRow` gán `id_inc_yeucaucapnhat=ids` rồi gọi `triggerToolbar()` cho cả `grid_ds_yeucaucapnhatDH` và `grid_ds_yeucaucapnhatDH2`. Cả hai detail dùng `GridBeforeRequest` gán `postData.id=id_inc_yeucaucapnhat`.
+4. **Multiselect có ngoại lệ quan trọng:** `Views/hosochungtu/master.ascx` đặt `MultiSelect="true"`. Các thao tác gửi email hàng loạt lấy `getGridParam('selarrrow')`, nhưng `OnSelectRow(ids)` của master lại dùng `ids`/dữ liệu record vừa nhấp để cập nhật `postData.poId` và tải các grid chi tiết. **Đây không phải ví dụ detail dùng toàn bộ `selarrrow`**. Nếu kỳ vọng tất cả detail gộp dữ liệu nhiều master được chọn, cần yêu cầu nghiệp vụ riêng hoặc kiểm tra module khác; không tự tuyên bố toàn hệ thống đang làm như vậy.
+
+### Quy trình nghiệm thu trên UI khi có kết nối browser
+
+1. Vào một module, đếm master/detail đang hiển thị và nhận diện đúng pager/footer từng grid.
+2. Lọc 2 cột trên một grid; kiểm tra `postData.filters.groupOp === 'AND'`, số `rules` và kết quả hiển thị sau khi dữ liệu đã load. Xóa từng filter để đối chiếu.
+3. Chọn master ID A, kiểm tra các detail có request/trạng thái theo A; đổi sang B, xác minh dữ liệu detail đổi theo B.
+4. Với master multiselect: tick A và B, kiểm tra `getGridParam('selarrrow')` trả cả hai; kiểm tra riêng từng detail nhận **ID vừa nhấp** hay **tập ID**, rồi so với yêu cầu nghiệp vụ. Phân biệt `selrow` với `selarrrow`.
+5. Chỉ thực hiện thao tác lọc/chọn/đọc; không bấm tạo, sửa, xóa, hiệu lực, gửi mail hoặc các nút có tác dụng phụ.
+
+**Trạng thái nghiệm thu:** Xác nhận bằng mã nguồn các mẫu trên; cần phiên browser có kết nối mới được đánh dấu “đã kiểm chứng tương tác thực tế”.
