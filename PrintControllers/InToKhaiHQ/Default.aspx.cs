@@ -606,6 +606,9 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
         List<int> lstCBM = new List<int>();
         String funcDiscount = "";
 
+        // Đọc hệ số X từ số dòng cấu tạo của một bộ S bất kỳ, một lần mỗi bản in.
+        var xPieceCounts = BoCaiPieceCount.LoadXPieceCountsUnderAnyS();
+
         foreach (DataRow g_it in data_dh.Rows)
         {
             string discount_hehang_value = g_it["discount_hehang_value"].ToString();
@@ -722,7 +725,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                 //ir.CreateCell(9).SetCellValue(isNumber ? bocai.ToNullableInt().Value : 1);
                 //ir.GetCell(9).CellStyle = styleNumber0Border12;
 
-                int slCaiChoTungMaHang = LaySLCaiChoTungMaHang(msp);
+                int slCaiChoTungMaHang = LaySLCaiChoTungMaHang(msp, xPieceCounts);
                 ir.CreateCell(9).SetCellValue(slCaiChoTungMaHang); 
                 ir.GetCell(9).CellStyle = styleNumber0Border12;
 
@@ -1113,42 +1116,9 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
     }
 
     //#VoThanhSang
-    private int LaySLCaiChoTungMaHang(string maSanPham)
+    private int LaySLCaiChoTungMaHang(string maSanPham, IDictionary<string, int> xPieceCounts)
     {
-        if (string.IsNullOrEmpty(maSanPham) || maSanPham.Length < 11)
-            return 1;
-
-        string ma = maSanPham.Substring(9, 2).ToUpper(); // vị trí 10 và 11
-
-        // 01 → 07 = 1
-        if (ma == "01" || ma == "02" || ma == "03" || ma == "04" || ma == "05" || ma == "06" || ma == "07")
-            return 1;
-
-        // S1-S7, B1-B7, L1-L7
-        if ((ma.StartsWith("S") || ma.StartsWith("B") || ma.StartsWith("L")) && ma.Length == 2)
-        {
-            int so;
-            if (int.TryParse(ma.Substring(1, 1), out so) && so >= 1 && so <= 7)
-                return so;
-        }
-
-        // X1-X6
-        switch (ma)
-        {
-            case "X1":
-            case "X2":
-            case "X3":
-                return 2;
-
-            case "X4":
-            case "X5":
-                return 3;
-
-            case "X6":
-                return 4;
-        }
-
-        return 1;
+        return BoCaiPieceCount.GetPiecesPerUnit(maSanPham, xPieceCounts);
     }
     //EnVoThanhSang
 }

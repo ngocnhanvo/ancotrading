@@ -84,3 +84,19 @@ Vì vậy **chưa được phép ghi nhận C01/C02/C08 là PASS**. Cần xác �
 - Ngược lại [`inc-quytacbocai.aspx`](../inc-quytacbocai.aspx) đọc `md_bocai` (`code_bc`, `tv_ngan`, `tv_dai`, ...), phục vụ **quy tắc/nhãn Bộ-Cái**, không phải chính lưới chi tiết thành phần của một bộ.
 - Với yêu cầu **Tổng số lượng cái**, phải đối chiếu cấu tạo bộ thật trong `md_bo` + `md_bo_chitiet` trước, rồi xác nhận liệu hệ số theo mã S/L/B/X trong `LaySLCaiChoTungMaHang()` và trong báo giá có khớp với dữ liệu cấu tạo thực hay không. **Chưa kết luận** rằng `SUM(md_bo_chitiet.soluong)` luôn là hệ số cuối cùng trong trường hợp có bộ lồng nhau hoặc thành phần khác loại.
 - Giới hạn của Bridge hiện tại: chỉ đọc nhãn điều khiển và số dòng jqGrid, **chưa đọc giá trị từng ô**; chưa xác minh mã bộ cụ thể hoặc số lượng cấu thành từ DB test. Không sửa số liệu hoặc mã nghiệp vụ khi chưa có đối chiếu.
+
+
+## Quy tắc Bộ/Cái được chủ hệ thống chốt lại (02/12/2026)
+
+**Nguồn confirmed:** ảnh giao diện Bộ/Cái và xác nhận trực tiếp của người quản lý.
+
+- `md_bo` có nhiều cấu hình `X1` thuộc `S6`, `S5`, `S4`. Ví dụ chọn `X1/S6` thấy `md_bo_chitiet` có hai mã cái `02` và `03`, cột `soluong` trong UI trống.
+- **Quy tắc cuối cùng:** tra `ma_bo = 'X1'` với `ma_bo_cha` thuộc nhóm **S bất kỳ** (`LIKE 'S%'`). Không cần phân biệt `S4`, `S5`, `S6` khi tính số cái. Lấy **một** cấu hình master `md_bo_id`, rồi **COUNT số dòng chi tiết `md_bo_chitiet`** theo ID đó.
+- Không cộng `soluong` và không gộp tất cả các master `X1` thuộc nhiều S khác nhau. Hai dòng 02 và 03 nghĩa là **2 cái**, dù ô số lượng để trống.
+- Áp dụng cách tra cấu tạo X thuộc S này cho X1–X6 khi in; **hệ số bằng số dòng thực tế**, không hardcode `X1/X2/X3=2`, `X4/X5=3`, `X6=4` trong logic mới. Các hệ số ghi trong báo giá vẫn hữu ích cho bước đối chiếu dữ liệu nhưng không thay thế số dòng.
+- Cách triển khai dự thảo: một truy vấn lấy 1 master X thuộc S có detail (thứ tự ổn định), COUNT(`md_bo_chitiet_id`), tải bảng hệ số 1 lần cho cả workbook và nhân với `c_dongpklinv.soluong`. Nếu một X được sử dụng mà không có cấu tạo/dòng chi tiết, báo lỗi thay vì tự suy diễn số cái.
+- S/L/B và mã Cái thường giữ quy tắc hiện hữu trong PR này; chưa có yêu cầu thay đổi các nhóm đó.
+
+**Where implemented:** `inc-md_bo.aspx` → master `grid_ds_md_bo`, detail `grid_ds_md_bo_chitiet`; `Controllers/Md_bo_chitietController.ashx -> load()` lấy detail theo `md_bo_id` và hiện không lọc `hoatdong`. Dự thảo thay đổi tại `App_Code/BoCaiPieceCount.cs -> LoadXPieceCountsUnderAnyS()/GetPiecesPerUnit()`, `PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs` và `PrintControllers/InToKhaiHQ/Default.aspx.cs`. SQL chỉ đọc: `docs/database/audits/20261202_bocai_readonly.sql`.
+
+**Giới hạn:** chưa chạy SQL thực tế để đối chiếu mọi X và sự đồng nhất giữa các cấu hình S; chưa chạy C# trên IIS test hoặc mở file Excel thực tế. PR #1 vẫn Draft, chưa merge hay deploy production.
