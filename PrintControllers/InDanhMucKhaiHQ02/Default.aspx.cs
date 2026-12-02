@@ -479,6 +479,7 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
         s1.GetRow(13).GetCell(7).CellStyle = styleCenterBorder12Bold;
         s1.GetRow(13).CreateCell(8).SetCellValue("Thành tiền");
         s1.GetRow(13).GetCell(8).CellStyle = styleCenterBorder12Bold;
+        s1.GetRow(13).HeightInPoints = 36; // tiêu đề cột Tổng số lượng cái có thể xuống hai dòng
 
         //s1.GetRow(13).CreateCell(8).SetCellValue("NW(kgs)");
         //s1.GetRow(13).GetCell(8).CellStyle = styleCenterBorder12Bold;
