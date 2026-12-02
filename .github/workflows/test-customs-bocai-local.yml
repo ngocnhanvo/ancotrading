@@ -27,23 +27,72 @@ jobs:
         run: |
           set +x
           python - <<'PY'
-          import os, sys
+          import os, sys, re
           import pymssql
           required = ("SQL_SERVER", "SQL_DATABASE", "SQL_USER", "SQL_PASSWORD")
           if any(not os.getenv(k) for k in required):
               print("RESULT: MISSING_TEST_SQL_SECRETS")
               sys.exit(1)
           host = os.environ["SQL_SERVER"].strip()
+          configured_db = os.environ["SQL_DATABASE"].strip()
           kwargs = dict(user=os.environ["SQL_USER"], password=os.environ["SQL_PASSWORD"],
-                        database=os.environ["SQL_DATABASE"], login_timeout=12,
-                        timeout=20, autocommit=True, as_dict=True)
+                        login_timeout=8, timeout=15, autocommit=True, as_dict=True)
+          if host.lower().startswith("tcp:"):
+              host = host[4:]
           if "," in host and host.rsplit(",", 1)[1].isdigit():
               host, kwargs["port"] = host.rsplit(",", 1)
           kwargs["server"] = host
+          def diagnose(exc):
+              # Extract only known diagnostic codes and categories; never echo connection text.
+              raw = repr(exc.args).lower()
+              codes = re.findall(r"\b(?:18456|4060|916|18452|20002|20009|20017|20018|10060|10061|11001|1225)\b", raw)
+              if "4060" in codes or "cannot open database" in raw:
+                  kind = "DATABASE_OPEN_DENIED_OR_NOT_FOUND"
+              elif "18456" in codes or "login failed" in raw:
+                  kind = "LOGIN_FAILED"
+              elif "timed out" in raw or "timeout" in raw:
+                  kind = "TIMEOUT"
+              elif "20009" in codes or "unable to connect" in raw or "server is unavailable" in raw:
+                  kind = "SERVER_UNREACHABLE"
+              else:
+                  kind = type(exc).__name__
+              return kind + " codes=" + ",".join(sorted(set(codes)))
+          def connect(db):
+              return pymssql.connect(database=db, **kwargs)
+          con = None
+          try:
+              con = connect(configured_db)
+              print("RESULT: CONFIGURED_DATABASE_CONNECTED")
+          except pymssql.Error as e:
+              print("CONFIGURED_DATABASE:", diagnose(e))
+          if con is None:
+              try:
+                  with connect("master") as master:
+                      print("RESULT: MASTER_CONNECTED")
+                      with master.cursor() as cur:
+                          cur.execute("""
+                            SELECT name, HAS_DBACCESS(name) AS accessible
+                            FROM sys.databases
+                            WHERE name LIKE 'ancotrading%'
+                            ORDER BY name
+                          """)
+                          candidates = cur.fetchall()
+                      # Names other than the already-known project names remain redacted.
+                      known = {"ancotrading2019", "ancotrading2026", "ancotrading"}
+                      for row in candidates:
+                          name = row["name"]
+                          print("CANDIDATE:", name if name.lower() in known else "[other AncoTrading DB]",
+                                "accessible=", row["accessible"],
+                                "matches_config=", name.lower() == configured_db.lower())
+                      print("RESULT: DATABASE_DISCOVERY_COMPLETE")
+              except pymssql.Error as e:
+                  print("MASTER:", diagnose(e))
+                  sys.exit(2)
+              # Never switch the configured target implicitly. Report diagnostics for correction.
+              sys.exit(3)
           expected = {"X1": 2, "X2": 2, "X3": 2, "X4": 3, "X5": 3, "X6": 4}
           try:
-              with pymssql.connect(**kwargs) as con:
-                  print("RESULT: TEST_SQL_CONNECTED")
+              with con:
                   with con.cursor() as cur:
                       cur.execute("""
                         SELECT b.ma_bo, b.ma_bo_cha, b.md_bo_id,
@@ -69,7 +118,6 @@ jobs:
                       print("RESULT: " + ("BUNDLE_COUNTS_FAIL" if failed else "BUNDLE_COUNTS_PASS"))
                       sys.exit(1 if failed else 0)
           except pymssql.Error as e:
-              code = e.args[0] if e.args and isinstance(e.args[0], int) else "unknown"
-              print("RESULT: TEST_SQL_FAILED", type(e).__name__, "driver_code=", code)
-              sys.exit(2)
+              print("QUERY_FAILED:", diagnose(e))
+              sys.exit(4)
           PY
