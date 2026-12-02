@@ -1,0 +1,41 @@
+# AncoTrading — quy tắc điều hướng menu bằng click (đã xác nhận)
+
+**Nguồn xác nhận:** Chủ hệ thống và ảnh giao diện ngày 2026-12-02; đối chiếu mã nguồn `Default-Security.aspx` trên `ngocnhanvo/ancotrading@master`.
+
+> **Quy tắc phải làm theo:** **Click menu A → menu B tương ứng hiện ra → click mục menu B → tab nội dung B mở ra.** Không dùng hover để mở menu.
+
+## Menu A (cấp 1 — thanh ngang trên cùng)
+
+- Các mục: **PHÁT TRIỂN SẢN PHẨM**, **NGHIỆP VỤ**, **KẾ TOÁN**, **CHỨNG TỪ**, **BÁO CÁO THỐNG KÊ**, **HỆ THỐNG** (tùy quyền người dùng).
+- DOM: `#ribbon ul.tab-navigation li a`, ví dụ `href="#tab-phatrien-sanpham"`.
+- **Click** làm `li.active` đổi trạng thái, ẩn tất cả `#ribbon div.tab-content`, hiện `tab-content` được chọn. Không tải module tại bước này.
+- **Where implemented:** `Default-Security.aspx` → jQuery `$(document).ready(...)`, `$('#ribbon ul.tab-navigation li a').click(...)` (khoảng dòng 300–315).
+
+## Menu B (cấp 2 — dãy biểu tượng màu xanh)
+
+- Mỗi nhóm A có các mục B riêng. Ví dụ ảnh chụp sau khi chọn **PHÁT TRIỂN SẢN PHẨM**: SITE, ĐÓNG GÓI SP, ĐÓNG GÓI ST, GIÁ SẢN PHẨM, CẢNG BIỂN, KHO, ĐƠN VỊ TÍNH ĐG, ĐƠN VỊ TÍNH SP, TRỌNG LƯỢNG, HSCODE, KÍCH THƯỚC, NHÓM N/LỰC, KIỂU DÁNG SP, CHỨC NĂNG SP, NHÓM CN, COLLECTION, PHÂN LOẠI HH.
+- DOM: bên trong `#ribbon div.tab-content` đang hiển thị, các mục là **`div.items[onclick]`**, không phải `a[href]` hay `button`; nhãn nằm ở `.name span`.
+- HTML phía server dựng theo menu có quyền truy cập từ `dt.Rows`, với `onclick="add_tab('<tenmenu>', '<url>')"`. Không lấy giả định danh sách B cố định cho mọi tài khoản.
+- **Click** mục B mới tải/chọn tab nội dung; **hover** `.items` chỉ thêm class tô sáng `items-hover`, không điều hướng.
+- **Where implemented:** `Default-Security.aspx` → render `#tab-phatrien-sanpham` và các `tab-content` kế tiếp (khoảng dòng 630–897), sự kiện `$(".items").hover(...)` (sau dòng 317).
+
+## Nội dung B (cấp 3 — vùng tab bên dưới)
+
+- DOM: `#tabs-main`, thanh tab `#tab_buttons` và vùng nội dung `#tab_panels`.
+- Hàm `add_tab(name,url)` duyệt các tab đã mở, so `a[rel]` với `url`; nếu có thì **chọn tab cũ**; nếu chưa có thì `$Tabs.tabs("add", url, name)` để **mở tab nội dung mới**.
+- URL thanh địa chỉ có thể vẫn là `/ancotrading/Default-Security.aspx` sau khi mở nội dung B. **Không dùng URL trang chính không đổi để kết luận click B thất bại.**
+- **Where implemented:** `Default-Security.aspx` → `add_tab(name,url)` (khoảng dòng 442–456), `#tabs-main` (khoảng dòng 905–921).
+
+## Quy trình vận hành Agent qua Windows AI Bridge
+
+1. Kết nối Chrome thường đang đăng nhập, tab mục tiêu `site: "http://localhost/ancotrading/"`.
+2. Đọc `browser.controls`; chọn menu A theo **nhãn thực tế** và click bằng `controlId + pageToken`.
+3. Đọc lại `browser.controls` sau click A. **Phải nhìn thấy các mục B được nhận diện là `module` từ `#ribbon .tab-content .items[onclick]` đang hiển thị.** Không bấm bừa khi chưa có B.
+4. Click B theo nhãn thực tế bằng token mới.
+5. Xác minh tab nội dung B đã mở/chuyển trong `#tabs-main`; **không đồng nhất `CONTROL_CLICKED` với mở module thành công**.
+6. Khi không thấy mục B, kiểm tra selector `div.items` và DOM hiển thị, không suy đoán là hover. Kiểm tra quyền menu, dữ liệu máy và luồng module trước khi kết luận.
+7. Chỉ kiểm thử các thao tác **điều hướng**. Không tự bấm Lưu, Hiệu lực, Xóa, Thanh toán hoặc thao tác làm biến đổi dữ liệu nghiệp vụ khi đang nghiệm thu điều khiển menu.
+
+**Lý do lỗi v0.6.0:** `browser.controls` chỉ quét `a[href], button, input, textarea, select, [role=button]` nên bỏ qua `div.items`, dù click menu A đã hoạt động. Phải thêm bộ nhận diện menu B có giới hạn vào Chrome Extension.
+
+**Điểm quan trọng cho các phiên AI sau:** Đây là quy tắc **Confirmed**, không phải suy luận từ tên nút. Đọc tài liệu này trước khi thao tác điều hướng trên giao diện AncoTrading.
