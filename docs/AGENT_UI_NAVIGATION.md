@@ -39,3 +39,16 @@
 **Lý do lỗi v0.6.0:** `browser.controls` chỉ quét `a[href], button, input, textarea, select, [role=button]` nên bỏ qua `div.items`, dù click menu A đã hoạt động. Phải thêm bộ nhận diện menu B có giới hạn vào Chrome Extension.
 
 **Điểm quan trọng cho các phiên AI sau:** Đây là quy tắc **Confirmed**, không phải suy luận từ tên nút. Đọc tài liệu này trước khi thao tác điều hướng trên giao diện AncoTrading.
+
+
+## Nghiệm thu thật với Windows AI Bridge v0.6.1 (2026-12-02)
+
+- Agent tự cập nhật `ngocnhanvo/windows-ai-bridge@main` commit `b90ad485` qua `WAB_UPDATE_V1 UPDATED`. CI Windows + Linux PASS.
+- Tại Chrome đang đăng nhập, `browser.controls` nhận ra menu A và **27 mục B loại `module`** trong nhóm PHÁT TRIỂN SẢN PHẨM, bao gồm KHO và YC CẬP NHẬT SP.
+- `browser.click` lên menu A **PHÁT TRIỂN SẢN PHẨM** trả `CONTROL_CLICKED`; đọc lại B theo `pageToken` hiện hành.
+- `browser.click` lên menu B **KHO** trả `CONTROL_CLICKED`, sau đó xuất hiện thêm tab `Kho Loading…` cạnh `Start`; token trạng thái trang thay đổi.
+- `browser.active` sau đó đếm được **10 bảng, 10 ô nhập, 13 liên kết** (trước lúc mở module: 0 bảng, 5 ô nhập, 9 liên kết). Như vậy tab module và DOM nội dung đã được thêm. Tuy nhiên nhãn tab vẫn còn chữ `Loading…`, nên **chưa xác nhận việc tải dữ liệu backend đã hoàn tất**; nếu cần nghiệm thu nghiệp vụ, tiếp tục kiểm tra module thực tế.
+
+**Bài học quan trọng:** `CONTROL_CLICKED` là tín hiệu thao tác, `Kho Loading…` là bằng chứng tab được tạo, số bảng/ô nhập tăng là bằng chứng DOM module xuất hiện. Ba cấp xác minh này khác nhau; đừng ghi “tải module hoàn tất” chỉ vì đã nhận một trong những tín hiệu trên.
+
+**Không cần hover để điều hướng**, kể cả khi source có handler `$(".items").hover(...)`: handler đó chỉ tạo hiệu ứng tô sáng.
