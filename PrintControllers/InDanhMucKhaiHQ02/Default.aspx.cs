@@ -318,9 +318,10 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
         s1.SetColumnWidth(2, 3500);
         s1.SetColumnWidth(3, 3500);
         s1.SetColumnWidth(4, 3500);
-        s1.SetColumnWidth(5, 3500);
+        s1.SetColumnWidth(5, 5200);
         s1.SetColumnWidth(6, 3500);
         s1.SetColumnWidth(7, 3500);
+        s1.SetColumnWidth(8, 3500);
 
 
         
@@ -370,7 +371,7 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
 
         s1.CreateRow(3).CreateCell(0).SetCellValue("DANH MỤC KHAI HẢI QUAN");
         s1.GetRow(3).GetCell(0).CellStyle = styleCenter18Bold;
-        s1.AddMergedRegion(new CellRangeAddress(3, 3, 0, 7));
+        s1.AddMergedRegion(new CellRangeAddress(3, 3, 0, 8));
         s1.GetRow(3).HeightInPoints = 30;
 
         s1.CreateRow(4).HeightInPoints = 0;
@@ -462,30 +463,22 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
         //Table
         s1.CreateRow(13).CreateCell(0).SetCellValue("Mã");
         s1.GetRow(13).GetCell(0).CellStyle = styleCenterBorder12Bold;
-
-
         s1.GetRow(13).CreateCell(1).SetCellValue("Diễn giải");
         s1.GetRow(13).GetCell(1).CellStyle = styleCenterBorder12Bold;
-
         s1.GetRow(13).CreateCell(2).SetCellValue("Mã HS 8 số");
         s1.GetRow(13).GetCell(2).CellStyle = styleCenterBorder12Bold;
-
         s1.GetRow(13).CreateCell(3).SetCellValue("Xuất sứ");
         s1.GetRow(13).GetCell(3).CellStyle = styleCenterBorder12Bold;
-
         s1.GetRow(13).CreateCell(4).SetCellValue("Số lượng");
         s1.GetRow(13).GetCell(4).CellStyle = styleCenterBorder12Bold;
-
-        s1.GetRow(13).CreateCell(5).SetCellValue("Đơn vị tính");
+        s1.GetRow(13).CreateCell(5).SetCellValue("Tổng số lượng cái");
         s1.GetRow(13).GetCell(5).CellStyle = styleCenterBorder12Bold;
-
-        s1.GetRow(13).CreateCell(6).SetCellValue("Đơn giá");
+        s1.GetRow(13).CreateCell(6).SetCellValue("Đơn vị tính");
         s1.GetRow(13).GetCell(6).CellStyle = styleCenterBorder12Bold;
-
-        s1.GetRow(13).CreateCell(7).SetCellValue("Thành tiền");
+        s1.GetRow(13).CreateCell(7).SetCellValue("Đơn giá");
         s1.GetRow(13).GetCell(7).CellStyle = styleCenterBorder12Bold;
-        
-
+        s1.GetRow(13).CreateCell(8).SetCellValue("Thành tiền");
+        s1.GetRow(13).GetCell(8).CellStyle = styleCenterBorder12Bold;
 
         //s1.GetRow(13).CreateCell(8).SetCellValue("NW(kgs)");
         //s1.GetRow(13).GetCell(8).CellStyle = styleCenterBorder12Bold;
@@ -625,7 +618,8 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
             s1.GetRow(r).CreateCell(5).CellStyle = styleBorder12;
             s1.GetRow(r).CreateCell(6).CellStyle = styleBorder12;
             s1.GetRow(r).CreateCell(7).CellStyle = styleBorder12;
-            s1.AddMergedRegion(new CellRangeAddress(r, r, 0, 7));
+            s1.GetRow(r).CreateCell(8).CellStyle = styleBorder12;
+            s1.AddMergedRegion(new CellRangeAddress(r, r, 0, 8));
             s1.GetRow(r).HeightInPoints = 22;
 
             string sql_de = @"select ma_sanpham, hscode, soluong, gia, thanhtien, 'VIETNAM' as xuatxu,
@@ -663,10 +657,13 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
                 ir.CreateCell(1).SetCellValue(g_dt["mota_tiengviet"].ToString());
                 ir.CreateCell(2).SetCellValue(g_dt["hscode"].ToString());
                 ir.CreateCell(3).SetCellValue(g_dt["xuatxu"].ToString());
-                ir.CreateCell(4).SetCellValue(double.Parse(g_dt["soluong"].ToString()));
-                ir.CreateCell(5).SetCellValue(g_dt["ten_dvt"].ToString());
-                ir.CreateCell(6).SetCellValue(double.Parse(g_dt["gia"].ToString()));
-                ir.CreateCell(7).SetCellValue(double.Parse(g_dt["thanhtien"].ToString()));
+                double soLuong = double.Parse(g_dt["soluong"].ToString());
+                string maSanPham = g_dt["ma_sanpham"].ToString();
+                ir.CreateCell(4).SetCellValue(soLuong);
+                ir.CreateCell(5).SetCellValue(BoCaiPieceCount.GetTotalPieces(maSanPham, soLuong));
+                ir.CreateCell(6).SetCellValue(g_dt["ten_dvt"].ToString());
+                ir.CreateCell(7).SetCellValue(double.Parse(g_dt["gia"].ToString()));
+                ir.CreateCell(8).SetCellValue(double.Parse(g_dt["thanhtien"].ToString()));
 
                 //ir.CreateCell(15).SetCellValue(double.Parse(g_dt["soluong"].ToString()));
 
@@ -675,9 +672,10 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
                 ir.GetCell(2).CellStyle = styleBorder12;
                 ir.GetCell(3).CellStyle = styleBorder12;
                 ir.GetCell(4).CellStyle = styleNumber0Border12;
-                ir.GetCell(5).CellStyle = styleBorder12;
-                ir.GetCell(6).CellStyle = styleNumber0i00Border12;
+                ir.GetCell(5).CellStyle = styleNumber0Border12;
+                ir.GetCell(6).CellStyle = styleBorder12;
                 ir.GetCell(7).CellStyle = styleNumber0i00Border12;
+                ir.GetCell(8).CellStyle = styleNumber0i00Border12;
             }
             r++;
             int count = 0;
