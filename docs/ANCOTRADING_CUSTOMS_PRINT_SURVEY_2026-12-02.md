@@ -84,3 +84,21 @@ Vì vậy **chưa được phép ghi nhận C01/C02/C08 là PASS**. Cần xác �
 - Ngược lại [`inc-quytacbocai.aspx`](../inc-quytacbocai.aspx) đọc `md_bocai` (`code_bc`, `tv_ngan`, `tv_dai`, ...), phục vụ **quy tắc/nhãn Bộ-Cái**, không phải chính lưới chi tiết thành phần của một bộ.
 - Với yêu cầu **Tổng số lượng cái**, phải đối chiếu cấu tạo bộ thật trong `md_bo` + `md_bo_chitiet` trước, rồi xác nhận liệu hệ số theo mã S/L/B/X trong `LaySLCaiChoTungMaHang()` và trong báo giá có khớp với dữ liệu cấu tạo thực hay không. **Chưa kết luận** rằng `SUM(md_bo_chitiet.soluong)` luôn là hệ số cuối cùng trong trường hợp có bộ lồng nhau hoặc thành phần khác loại.
 - Giới hạn của Bridge hiện tại: chỉ đọc nhãn điều khiển và số dòng jqGrid, **chưa đọc giá trị từng ô**; chưa xác minh mã bộ cụ thể hoặc số lượng cấu thành từ DB test. Không sửa số liệu hoặc mã nghiệp vụ khi chưa có đối chiếu.
+
+
+## Bổ sung quy tắc nghiệp vụ từ ảnh giao diện Bộ/Cái (02/12/2026)
+
+**Confirmed by operator + screenshot:** Một mã bộ có thể lặp lại nhiều lần dưới các **bộ cha khác nhau**. Trên lưới master `Bộ`, có ba dòng `ma_bo = X1` với `ma_bo_cha` lần lượt là `S6`, `S5`, `S4`. Dòng được chọn `X1 / S6` có `ten_bo = Bộ 2`. Lưới chi tiết của **đúng master này** hiển thị hai mã cái `02` và `03`, cột `soluong` trống. Người quản lý xác nhận **hai dòng nghĩa là hai cái**, kể cả khi số lượng đang để trống. Các X1 thuộc S5/S4 là cấu hình riêng tương ứng; chưa có ảnh chi tiết mã cái của hai cấu hình này.
+
+**Sửa cách hiểu trước đây:** `ma_bo_cha` ở đây xác định **ngữ cảnh bộ lớn** của cấu hình bộ con (X1 thuộc S6), không phải bằng chứng cần triển khai đệ quy `md_bo` → `md_bo`. Không được cộng toàn bộ dòng `X1` của các bộ cha khác nhau, hoặc gộp các `md_bo_id` cùng `ma_bo`.
+
+**Quy tắc tra cấu tạo:**
+1. Dùng cả `ma_bo` và `ma_bo_cha` để chọn đúng **một** master `md_bo_id` (nếu trùng cặp, cần xem dữ liệu trước khi chọn).
+2. Detail truy xuất bằng `md_bo_chitiet.md_bo_id = md_bo.md_bo_id` (giống `OnSelectRow` hiện có), mỗi `md_bo_detail` là một mã cái.
+3. Với ví dụ `X1/S6`, `02` và `03` là **hai cái**, `soluong = NULL` không biến chúng thành 0. Cần đếm dòng; nếu nơi khác có số lượng chi tiết >1, phải kiểm tra dữ liệu thực tế trước khi chọn công thức `COUNT` hay `SUM(COALESCE(soluong,1))`.
+4. Đối chiếu hệ số báo giá (`X1/X2/X3=2`, `X4/X5=3`, `X6=4`) **riêng theo từng bộ cha**. Hiện bản nháp `App_Code/BoCaiPieceCount.cs` vẫn trả hệ số **theo mã ở vị trí 10–11** giống quy tắc in Tờ khai cũ; chưa có tra cứu cơ sở dữ liệu cấu tạo khi in.
+5. Chưa xác minh đoạn nào của `md_sanpham.ma_sanpham` chứa ngữ cảnh bộ lớn S6/S5/S4; không tự tạo phép ghép nhầm giữa mã SKU và `ma_bo_cha`.
+
+**Where implemented:** `inc-md_bo.aspx` → master `grid_ds_md_bo` (`ma_bo`, `ma_bo_cha`), detail `grid_ds_md_bo_chitiet` (`md_bo_detail`, `soluong`), master `OnSelectRow`; `Controllers/Md_bo_chitietController.ashx -> load()` đọc detail theo `cateId` nhưng **không lọc hoatdong** ở bản hiện tại; `docs/database/audits/20261202_bocai_readonly.sql` có truy vấn kiểm tra theo cặp mã bộ/bộ cha trên DB test.
+
+**Tình trạng:** đây là quy tắc đã xác nhận bằng người quản lý và ảnh của ví dụ; **chưa chạy SQL thực tế hoặc build mẫu Excel**. PR #1 vẫn Draft và chưa merge production.
