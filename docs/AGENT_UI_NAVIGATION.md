@@ -4,6 +4,14 @@
 
 > **Quy tắc phải làm theo:** **Click menu A → menu B tương ứng hiện ra → click mục menu B → tab nội dung B mở ra.** Không dùng hover để mở menu.
 
+## Phạm vi áp dụng và cách học giao diện khác
+
+**Chỉ áp dụng cho AncoTrading** đang dùng `Default-Security.aspx` và ribbon tương ứng. Đây không phải quy tắc chung của Windows AI Bridge, mọi website hay phần mềm khác. Không suy rộng "click A → click B" sang các hệ thống khác, kể cả khi nhãn menu trông tương tự.
+
+Khi gặp một màn hình hoặc module chưa có hướng dẫn, Agent phải ưu tiên tự khám phá: đọc cấu trúc DOM và các điều khiển đang hiển thị; khi có quyền truy cập mã nguồn, lần theo handler/sự kiện và luồng tải dữ liệu; thử các thao tác chỉ đọc/điều hướng; đọc lại trạng thái sau mỗi lần giao diện đổi; phân biệt click thành công, tab xuất hiện và dữ liệu backend tải xong. Không được đoán rồi báo đã hoàn thành.
+
+Chỉ yêu cầu người vận hành xác nhận khi có nhiều hành vi hợp lý mà không thể phân biệt an toàn, cần quyết định nghiệp vụ, hoặc hành động có nguy cơ tạo/sửa/xóa dữ liệu hay gây tác động đáng kể. Khi kiểm chứng được quy tắc mới, ghi lại bằng chứng và `Where implemented:` vào đúng tài liệu của **hệ thống tương ứng**. Các hệ thống khác phải có tài liệu riêng, không chép đặc thù AncoTrading thành quy tắc toàn cục.
+
 ## Menu A (cấp 1 — thanh ngang trên cùng)
 
 - Các mục: **PHÁT TRIỂN SẢN PHẨM**, **NGHIỆP VỤ**, **KẾ TOÁN**, **CHỨNG TỪ**, **BÁO CÁO THỐNG KÊ**, **HỆ THỐNG** (tùy quyền người dùng).
