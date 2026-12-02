@@ -165,3 +165,8 @@ Tổng: **87 mục B** trong 6 menu A được nhìn thấy tại phiên hiện 
 - `Where implemented:` khung jqGrid `jqGrid.ascx`; module YC cập nhật `Views/yeucaucapnhat/master.ascx`, `donghang.ascx`, `donghangLog.ascx`, `inc-yeucaucapnhat.aspx`; module Hồ sơ `Views/hosochungtu/master.ascx`, `inc-hosochungtu.aspx`; Windows Bridge `extension/background.js`.
 
 **Kết luận:** quy tắc phổ biến Master → Detail đã xác nhận thực tế trong hai module. Với master multiselect, **không áp đặt** detail lọc theo toàn bộ `selarrrow` nếu module thực tế chỉ cập nhật theo `OnSelectRow(ids)`. Luôn tự kiểm chứng trước mỗi module mới.
+
+
+### Khảo sát in chứng từ theo báo giá 02/12/2026
+
+Đã trực tiếp click và xác minh trên Chrome test: Nghiệp vụ → CHỨNG TỪ XK (`grid_ds_ctxkNV` → `grid_ds_ctxkDHNV`, 20 → 9 dòng hiển thị), Kế toán → HÓA ĐƠN (`grid_ds_hoadon` → `grid_ds_chitiethoadon`, 20 → 9), Nghiệp vụ → P/O (`grid_ds_po` → `grid_ds_chitietpo`, 20 → 9), Phát triển sản phẩm → HÀNG HÓA (`grid_ds_sanpham` → `grid_ds_quycachdonggoi`, 20 → 2), Hệ thống → QUY TẮC MÔ TẢ và Q/T BỘ CÁI (`grid_ds_bocai`). Chi tiết bằng chứng nguồn, mapping in, case chưa nghiệm thu và vấn đề extension xem tại [`ANCOTRADING_CUSTOMS_PRINT_SURVEY_2026-12-02.md`](ANCOTRADING_CUSTOMS_PRINT_SURVEY_2026-12-02.md). Chưa đọc file .xls, không suy đoán nội dung từ chỉ số lượng dòng.
