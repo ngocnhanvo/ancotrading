@@ -60,3 +60,37 @@ Chỉ yêu cầu người vận hành xác nhận khi có nhiều hành vi hợp
 **Bài học quan trọng:** `CONTROL_CLICKED` là tín hiệu thao tác, `Kho Loading…` là bằng chứng tab được tạo, số bảng/ô nhập tăng là bằng chứng DOM module xuất hiện. Ba cấp xác minh này khác nhau; đừng ghi “tải module hoàn tất” chỉ vì đã nhận một trong những tín hiệu trên.
 
 **Không cần hover để điều hướng**, kể cả khi source có handler `$(".items").hover(...)`: handler đó chỉ tạo hiệu ứng tô sáng.
+
+
+## Khảo sát thực tế thêm ngày 2026-12-02 — Windows AI Bridge v0.6.1
+
+**Phạm vi:** Chrome đang đăng nhập, giao diện Default-Security.aspx. Chỉ thao tác điều hướng và đọc tên điều khiển; không sửa dữ liệu. Danh sách menu phụ thuộc quyền người đăng nhập; không được coi là tổng module toàn hệ thống.
+
+### Các nhóm ribbon A/B đã đọc trực tiếp
+
+| Menu A | Số module B | Các mục tiêu biểu |
+| --- | ---: | --- |
+| PHÁT TRIỂN SẢN PHẨM | 27 | LOẠI HÀNG HÓA, HÀNG HÓA, HH SOẠN THẢO, HH NGỪNG HD, ĐÓNG GÓI SP/ST, GIÁ SẢN PHẨM, CẢNG BIỂN, KHO, HSCODE, KÍCH THƯỚC, PHỤ KIỆN, YC CẬP NHẬT SP |
+| NGHIỆP VỤ | 15 | QUOTATION QR, QUOTATION, P/O QR, P/O, D/S ĐẶT HÀNG, K/H XUẤT HÀNG, HẠN NGẠCH, CHỨNG TỪ XK, CÔNG SUẤT NCU, XEM NĂNG LỰC, Q/LÝ CÔNG SUẤT, Đ/T KINH DOANH, LỊCH TIẾP KHÁCH, PRESENTATION, TÀI KHOẢN WEB |
+| KẾ TOÁN | 18 | NHẬP KHO, PHẢI CHI, PHẢI THU, XUẤT KHO, HÓA ĐƠN, TIỀN VỀ, TIỀN TỐ HĐ, SỐ CHỨNG TỪ, NGÂN HÀNG, LOẠI CHỨNG TỪ, TỶ GIÁ, TỶ GIÁ MUA, ĐỒNG TIỀN, NHẬP SỐ DƯ, MỞ/ĐÓNG KỲ, NĂM TÀI CHÍNH, Đ/T KINH DOANH KT, CÔNG CỤ |
+| CHỨNG TỪ | 1 | HỒ SƠ |
+| BÁO CÁO THỐNG KÊ | 3 | B/C NCƯ, B/C K/HÀNG, B/C QUẢN TRỊ |
+| HỆ THỐNG | 23 | D/S MENU, ĐK T/TOÁN, IMPORT, VAI TRÒ, CHỨC VỤ, D/S TÀI KHOẢN, PHÂN QUYỀN, P/Q NĂNG LỰC, PQ BÁO CÁO, PQ IMPORT, NHÓM, QUỐC GIA, KHU VỰC, LOẠI ĐỐI TÁC, Đ/T KINH DOANH, NGUỒN ĐỐI TÁC, QUY TẮC MÔ TẢ, Q/T BỘ CÁI, MAIL TEMPLATE, SMTP SERVER, D/S BỘ PHẬN, WEBSITE, TOOL |
+
+Tổng: **87 mục B** trong 6 menu A được nhìn thấy tại phiên hiện tại. Ví dụ KHO ở PHÁT TRIỂN SẢN PHẨM, còn NHẬP KHO/XUẤT KHO ở KẾ TOÁN. Không tự suy đoán logic nghiệp vụ từ tên hoặc vị trí menu.
+
+### Các module đã mở và kiểm chứng
+
+- NGHIỆP VỤ → **P/O**: trả CONTROL_CLICKED; có tab **P/O Loading…** cạnh Start. Field metadata nhìn thấy: dh.md_trangthai_id, dh.sochungtu, dh.customer_order_no, cbien.ten_cangbien, dh.shipmenttime, dh.totalcbm, dh.amount, pmt.ten_paymentterm, ngh.ma_nganhang, dh.ngaylap, dh.ghichu và link **Các dòng P/O**.
+- PHÁT TRIỂN SẢN PHẨM → **HÀNG HÓA**: trả CONTROL_CLICKED; xuất hiện **Hàng Hóa Loading…** và vẫn nhìn thấy tab P/O. Fields: sp.ma_sanpham, kd.ten_tv, kd.ma_kieudang, cn.ten_tv, pk.tv_ngan, sp.mota_tiengviet, sp.mota_tienganh, sp.l_cm, sp.w_cm, sp.h_cm.
+- PHÁT TRIỂN SẢN PHẨM → **YC CẬP NHẬT SP**: trả CONTROL_CLICKED; có tab **YC cập nhật SP Loading…**. Tab nội bộ **Sản phẩm đổi giá, đóng gói** hiển thị sp.ma_sanpham, tt.donggoi, tt.gia, tt.thongtinkhac, tt.mota. Click tab nội bộ **Các thay đổi khác** và đọc lại controls: hiển thị lg.table, lg.ma_lienket, lg.hanhdong, lg.mota cùng các trường trạng thái; như vậy đổi tab con đã được kiểm chứng.
+- Đã click trở lại **Start**, nhận CONTROL_CLICKED; chưa đo lại selected-state sau bước này.
+
+### Các giới hạn kiểm chứng
+
+- browser.controls chỉ lấy **tối đa 50 điều khiển** trên một lần snapshot. Với nhiều ribbon/menu/tab, điều khiển sâu có thể bị cắt.
+- browser.active đếm DOM **cả trang**, không chỉ module active. Tổng sau khi mở P/O là 393 input/21 bảng, sau HÀNG HÓA là 465/62, sau YC CẬP NHẬT SP là 516/77; không được gán các con số này riêng cho một module.
+- Các tab có chữ **Loading…** ngay cả khi field metadata đã xuất hiện; **chưa xác nhận backend tải xong**.
+- Chưa đọc giá trị thực tế của bảng/field, chưa thử lọc, lưu, xóa, hiệu lực, gửi form hoặc tác vụ nghiệp vụ. Không suy luận rằng nhãn input khẳng định luồng làm việc bên dưới.
+
+**Where implemented:** Default-Security.aspx: handler click nhóm A, div.items cho B và hàm add_tab(name,url). Module con được nạp từ URL lưu trong cấu hình menu. Khi cần nghiệp vụ sâu, tra đúng menu mapping và source module tương ứng thay vì đoán từ nhãn.
