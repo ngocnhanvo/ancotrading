@@ -1115,40 +1115,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
     //#VoThanhSang
     private int LaySLCaiChoTungMaHang(string maSanPham)
     {
-        if (string.IsNullOrEmpty(maSanPham) || maSanPham.Length < 11)
-            return 1;
-
-        string ma = maSanPham.Substring(9, 2).ToUpper(); // vị trí 10 và 11
-
-        // 01 → 07 = 1
-        if (ma == "01" || ma == "02" || ma == "03" || ma == "04" || ma == "05" || ma == "06" || ma == "07")
-            return 1;
-
-        // S1-S7, B1-B7, L1-L7
-        if ((ma.StartsWith("S") || ma.StartsWith("B") || ma.StartsWith("L")) && ma.Length == 2)
-        {
-            int so;
-            if (int.TryParse(ma.Substring(1, 1), out so) && so >= 1 && so <= 7)
-                return so;
-        }
-
-        // X1-X6
-        switch (ma)
-        {
-            case "X1":
-            case "X2":
-            case "X3":
-                return 2;
-
-            case "X4":
-            case "X5":
-                return 3;
-
-            case "X6":
-                return 4;
-        }
-
-        return 1;
+        return BoCaiPieceCount.GetPiecesPerUnit(maSanPham);
     }
     //EnVoThanhSang
 }
