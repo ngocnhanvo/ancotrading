@@ -122,3 +122,14 @@ Tổng: **87 mục B** trong 6 menu A được nhìn thấy tại phiên hiện 
 5. Chỉ thực hiện thao tác lọc/chọn/đọc; không bấm tạo, sửa, xóa, hiệu lực, gửi mail hoặc các nút có tác dụng phụ.
 
 **Trạng thái nghiệm thu:** Xác nhận bằng mã nguồn các mẫu trên; cần phiên browser có kết nối mới được đánh dấu “đã kiểm chứng tương tác thực tế”.
+
+
+## Kiểm chứng Chrome trực tiếp qua Windows AI Bridge — 2026-12-02 (bổ sung)
+
+- Đã kết nối vào **Chrome đang đăng nhập** tại `http://localhost/ancotrading/Default-Security.aspx` qua GitHub Issue #1 của `ngocnhanvo/windows-ai-bridge`, điều khiển thực (không chỉ xem mã nguồn).
+- Đã **click module `YC CẬP NHẬT SP`** (control `c33`), Bridge trả `CONTROL_CLICKED`; snapshot tiếp theo hiện tab `YC cập nhật SP Loading…`, hai tab detail `Sản phẩm đổi giá, đóng gói` / `Các thay đổi khác`, cùng các input header của grid detail (`sp.ma_sanpham`, `tt.donggoi`, `tt.gia`, ...). Chưa thể khẳng định backend tải xong vì tab còn `Loading…`.
+- Đã gửi `browser.fill` tới input lọc `sp.ma_sanpham` với chuỗi kiểm thử không khớp và gửi tiếp chuỗi rỗng để xóa; **cả hai trả `FIELD_FILLED`**, sự kiện input/change được kích hoạt, không submit form hoặc ghi dữ liệu. Đây là kiểm chứng thao tác filter trên DOM, **chưa phải kiểm chứng số dòng trả về hoặc AND thực tế từ backend**.
+- Bridge v0.6.1 chỉ trả 50 controls liên kết/field, không expose jqGrid `tr.jqgrow` hay row count, nên **chưa thể click/chọn record Master hoặc quan sát số dòng detail** qua lệnh hiện tại. Không đánh dấu chọn master/detail/selarrrow là đã được test live.
+- Đã bổ sung chức năng gridinfo/gridrow có giới hạn cho Windows AI Bridge v0.6.2 tại commit `5e9ba86b5ea31cc4af4dc13e105ae52bd58aee12`; Linux và Windows CI PASS, nhánh `stable-agent` đã được promote. Tuy nhiên **hai lần `agent.update` trên máy trả `WAB_UPDATE_V1 BLOCKED`** ở commit cũ `b90ad485`, do đó bản mới **chưa được cài lên máy** và không được báo hoàn tất kiểm chứng record. Không tự suy đoán nguyên nhân BLOCKED nếu chưa xem log nội bộ.
+
+**Bước cần thực hiện khi bridge được nâng cấp thành công:** đọc `browser.controls` để thấy `kind:gridinfo` và `kind:gridrow`, click row Master (chỉ sau khi kiểm tra `OnSelectRow` không biến đổi dữ liệu), đọc lại số dòng/selected-state các grid rồi test master multiselect ở module `hosochungtu`; trả giao diện về trạng thái ban đầu.
