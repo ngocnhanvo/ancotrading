@@ -13,6 +13,12 @@ This file is the mandatory entry point for AI agents working on this repository.
 
 When an AI agent uses Chrome / Windows AI Bridge to navigate the live AncoTrading WebForms UI, **read `docs/AGENT_UI_NAVIGATION.md` first**. The verified interaction is two-stage click, **NOT hover**: click ribbon menu A, inspect the newly displayed icon-based `div.items` menu B, click B, then verify its content tab. Do not infer menu behavior from the browser's unchanged address. This rule is confirmed by the operator and `Default-Security.aspx`.
 
+## Scope of UI guidance and autonomous exploration
+
+The verified A → B click navigation above applies **only to this AncoTrading interface**. It must never be imposed on other applications or websites. Even within AncoTrading, inspect unfamiliar screens/modules instead of assuming every control behaves like the ribbon.
+
+For an unfamiliar UI, autonomously inspect live controls and DOM, source event handlers where accessible, and actual post-interaction state. Prefer safe read-only navigation/testing and distinguish click acknowledgement, tab appearance, and completed backend loading. Ask the operator only for an unresolved ambiguity, business decision, or potentially impactful data-changing action. Once verified, capture the new behavior in the repository of the specific application, with evidence and implementation locations; do not turn application-specific instructions into a global Windows AI Bridge default.
+
 ## Mandatory reading before changing code
 
 Read `docs/knowledge-base/README.md` first, then read the knowledge-base documents relevant to the task.
