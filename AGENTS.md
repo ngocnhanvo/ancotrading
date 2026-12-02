@@ -9,6 +9,10 @@ This file is the mandatory entry point for AI agents working on this repository.
 - System: legacy ASP.NET Web Forms / C# business application.
 - The repository contains long-lived production code and many business rules. Preserve existing conventions unless a change is explicitly justified.
 
+## Confirmed UI automation rule
+
+When an AI agent uses Chrome / Windows AI Bridge to navigate the live AncoTrading WebForms UI, **read `docs/AGENT_UI_NAVIGATION.md` first**. The verified interaction is two-stage click, **NOT hover**: click ribbon menu A, inspect the newly displayed icon-based `div.items` menu B, click B, then verify its content tab. Do not infer menu behavior from the browser's unchanged address. This rule is confirmed by the operator and `Default-Security.aspx`.
+
 ## Mandatory reading before changing code
 
 Read `docs/knowledge-base/README.md` first, then read the knowledge-base documents relevant to the task.
