@@ -73,3 +73,14 @@ Vì vậy **chưa được phép ghi nhận C01/C02/C08 là PASS**. Cần xác �
 4. Chốt Mục 2/Mẫu 2 và phạm vi PO/Mẫu 1 với người duyệt yêu cầu, sau đó mới triển khai code nghiệp vụ. Không đồng bộ production khi chưa có xác nhận riêng.
 
 **Không có thay đổi mã nguồn nghiệp vụ AncoTrading hoặc dữ liệu SQL trong khảo sát này.**
+
+## Bổ sung nguồn chuẩn Bộ/Cái theo xác nhận người quản lý (02/12/2026)
+
+**Không dùng nhầm Hệ thống → Q/T BỘ CÁI làm nguồn quy đổi số cái.** Người quản lý xác nhận đường dẫn chuẩn của cấu tạo bộ là **Sản phẩm (nhãn menu A hiện tại: PHÁT TRIỂN SẢN PHẨM) → BỘ CÁI**.
+
+- Đã thao tác Chrome test: nút menu B `BỘ CÁI` click thành công; đọc lại `browser.controls` thấy **master `grid_ds_md_bo`** hiển thị 20 dòng. Đây là một module KHÁC `grid_ds_bocai` quan sát trước ở `Hệ thống → Q/T BỘ CÁI`.
+- Mã nguồn: [`inc-md_bo.aspx`](../inc-md_bo.aspx) có master **Bộ** (`md_bo`: `ma_bo`, `ma_bo_cha`, `ten_bo`) và detail **Chi tiết Bộ** (`md_bo_chitiet`: `md_bo_detail`/Mã cái, `soluong`/Số lượng). `OnSelectRow` của master tải detail qua `Controllers/Md_bo_chitietController.ashx?cateId=<md_bo_id>`.
+- Controller: `Controllers/Md_boController.ashx` đọc `md_bo`; `Controllers/Md_bo_chitietController.ashx` đọc `md_bo_chitiet` liên kết `md_bo_id`. Vì có `ma_bo_cha`, cần khảo sát cả khả năng bộ lồng nhau trước khi chốt tổng số cái.
+- Ngược lại [`inc-quytacbocai.aspx`](../inc-quytacbocai.aspx) đọc `md_bocai` (`code_bc`, `tv_ngan`, `tv_dai`, ...), phục vụ **quy tắc/nhãn Bộ-Cái**, không phải chính lưới chi tiết thành phần của một bộ.
+- Với yêu cầu **Tổng số lượng cái**, phải đối chiếu cấu tạo bộ thật trong `md_bo` + `md_bo_chitiet` trước, rồi xác nhận liệu hệ số theo mã S/L/B/X trong `LaySLCaiChoTungMaHang()` và trong báo giá có khớp với dữ liệu cấu tạo thực hay không. **Chưa kết luận** rằng `SUM(md_bo_chitiet.soluong)` luôn là hệ số cuối cùng trong trường hợp có bộ lồng nhau hoặc thành phần khác loại.
+- Giới hạn của Bridge hiện tại: chỉ đọc nhãn điều khiển và số dòng jqGrid, **chưa đọc giá trị từng ô**; chưa xác minh mã bộ cụ thể hoặc số lượng cấu thành từ DB test. Không sửa số liệu hoặc mã nghiệp vụ khi chưa có đối chiếu.
