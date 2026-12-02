@@ -95,7 +95,7 @@ Vì vậy **chưa được phép ghi nhận C01/C02/C08 là PASS**. Cần xác �
 **Quy tắc tra cấu tạo:**
 1. Dùng cả `ma_bo` và `ma_bo_cha` để chọn đúng **một** master `md_bo_id` (nếu trùng cặp, cần xem dữ liệu trước khi chọn).
 2. Detail truy xuất bằng `md_bo_chitiet.md_bo_id = md_bo.md_bo_id` (giống `OnSelectRow` hiện có), mỗi `md_bo_detail` là một mã cái.
-3. Với ví dụ `X1/S6`, `02` và `03` là **hai cái**, `soluong = NULL` không biến chúng thành 0. Cần đếm dòng; nếu nơi khác có số lượng chi tiết >1, phải kiểm tra dữ liệu thực tế trước khi chọn công thức `COUNT` hay `SUM(COALESCE(soluong,1))`.
+3. Với ví dụ `X1/S6`, `02` và `03` là **hai cái**, cột `soluong` đang hiển thị trống, không được tự hiểu là 0; cần kiểm tra giá trị SQL thực tế (NULL hay dữ liệu khác). Cần đếm dòng; nếu nơi khác có số lượng chi tiết >1, phải kiểm tra dữ liệu thực tế trước khi chọn công thức `COUNT` hay `SUM(COALESCE(soluong,1))`.
 4. Đối chiếu hệ số báo giá (`X1/X2/X3=2`, `X4/X5=3`, `X6=4`) **riêng theo từng bộ cha**. Hiện bản nháp `App_Code/BoCaiPieceCount.cs` vẫn trả hệ số **theo mã ở vị trí 10–11** giống quy tắc in Tờ khai cũ; chưa có tra cứu cơ sở dữ liệu cấu tạo khi in.
 5. Chưa xác minh đoạn nào của `md_sanpham.ma_sanpham` chứa ngữ cảnh bộ lớn S6/S5/S4; không tự tạo phép ghép nhầm giữa mã SKU và `ma_bo_cha`.
 
