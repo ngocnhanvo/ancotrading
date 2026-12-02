@@ -606,6 +606,9 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
         List<int> lstCBM = new List<int>();
         String funcDiscount = "";
 
+        // Đọc hệ số X từ số dòng cấu tạo của một bộ S bất kỳ, một lần mỗi bản in.
+        var xPieceCounts = BoCaiPieceCount.LoadXPieceCountsUnderAnyS();
+
         foreach (DataRow g_it in data_dh.Rows)
         {
             string discount_hehang_value = g_it["discount_hehang_value"].ToString();
@@ -722,7 +725,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                 //ir.CreateCell(9).SetCellValue(isNumber ? bocai.ToNullableInt().Value : 1);
                 //ir.GetCell(9).CellStyle = styleNumber0Border12;
 
-                int slCaiChoTungMaHang = LaySLCaiChoTungMaHang(msp);
+                int slCaiChoTungMaHang = LaySLCaiChoTungMaHang(msp, xPieceCounts);
                 ir.CreateCell(9).SetCellValue(slCaiChoTungMaHang); 
                 ir.GetCell(9).CellStyle = styleNumber0Border12;
 
@@ -1113,9 +1116,9 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
     }
 
     //#VoThanhSang
-    private int LaySLCaiChoTungMaHang(string maSanPham)
+    private int LaySLCaiChoTungMaHang(string maSanPham, IDictionary<string, int> xPieceCounts)
     {
-        return BoCaiPieceCount.GetPiecesPerUnit(maSanPham);
+        return BoCaiPieceCount.GetPiecesPerUnit(maSanPham, xPieceCounts);
     }
     //EnVoThanhSang
 }
