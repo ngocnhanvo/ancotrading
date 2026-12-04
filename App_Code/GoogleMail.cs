@@ -97,6 +97,21 @@ public class GoogleMail
 
     public void Send2(String from, String to, String cc, String bcc, String subject, String body, String attachments, params object[] args)
     {
+        // Shared mail transport safety switch. Keep AncoTestMode in the environment's Web.config,
+        // never hardcode the test setting in source deployed to production.
+        // Missing / false means normal production behavior.
+        string testMode = System.Web.Configuration.WebConfigurationManager.AppSettings["AncoTestMode"];
+        if (string.Equals(testMode, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            System.Diagnostics.Trace.TraceInformation("GoogleMail: email transmission skipped (AncoTestMode=true).");
+            if (Attachments != null)
+            {
+                foreach (var attachment in Attachments)
+                    attachment.Dispose();
+                Attachments.Clear();
+            }
+            return;
+        }
         if (Attachments == null)
             Attachments = new List<Attachment>();
 
