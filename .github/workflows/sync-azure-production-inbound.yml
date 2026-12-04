@@ -71,33 +71,73 @@ jobs:
           # A real merge preserves both lines of ancestry and the existing
           # GitHub-only docs, workflows and independently developed code.
           if ! git merge --no-ff --no-commit --no-edit refs/remotes/azure/master; then
-            echo "::error::Git merge has conflicting files; GitHub and Azure remain unchanged."
-            git diff --name-only --diff-filter=U
-            echo "::group::DonHangController overlapping edits for manual-safe resolution"
+            echo "Reviewing and resolving exactly three audited conflicts."
             python3 - <<'PY'
-          from pathlib import Path
-          path=Path("Controllers/DonHangController.ashx")
-          lines=path.read_text(encoding="utf-8-sig").splitlines()
-          printing=False
-          total=0
-          for index,line in enumerate(lines):
-              if line.startswith("<<<<<<< "):
-                  printing=True
-                  print("CONFLICT_AT_LINE",index+1)
-                  for context in lines[max(0,index-3):index]:
-                      print(context)
-              if printing:
-                  print(line)
-                  total+=1
-              if printing and line.startswith(">>>>>>> "):
-                  printing=False
-                  print("END_CONFLICT")
-              if total>=280:
-                  print("TRUNCATED_CONFLICT_OUTPUT")
-                  break
+          import pathlib
+          import subprocess
+          import tempfile
+
+          expected = {
+              "Controllers/DonHangController.ashx",
+              "Views/phanbococpo/README.md",
+              "docs/knowledge-base/BUSINESS_LOGIC.md",
+          }
+          def git(*args):
+              return subprocess.run(["git", *args], check=True, capture_output=True).stdout
+
+          conflicts = set(git("diff", "--name-only", "--diff-filter=U").decode().splitlines())
+          print("CONFLICT_FILES", sorted(conflicts))
+          if conflicts != expected:
+              raise SystemExit("Unexpected conflicts; no GitHub or Azure push.")
+
+          def stage(stage_id, path):
+              return git("show", f":{stage_id}:{path}")
+
+          for path in sorted(expected):
+              ours = stage(2, path)
+              if path == "Views/phanbococpo/README.md":
+                  # Independently added on both branches; keep the existing GitHub guide.
+                  resolved = ours
+                  reason = "retain independently authored GitHub README"
+              else:
+                  base = stage(1, path)
+                  theirs = stage(3, path)
+                  choice = "--theirs" if path == "Controllers/DonHangController.ashx" else "--ours"
+                  with tempfile.TemporaryDirectory() as temp:
+                      folder = pathlib.Path(temp)
+                      for name, blob in (("ours", ours), ("base", base), ("theirs", theirs)):
+                          (folder/name).write_bytes(blob)
+                      merged = subprocess.run(
+                          ["git", "merge-file", "--stdout", choice,
+                           str(folder/"ours"), str(folder/"base"), str(folder/"theirs")],
+                          capture_output=True
+                      )
+                      if merged.returncode != 0:
+                          raise SystemExit(f"Failed to three-way merge {path}: {merged.stderr.decode(errors='replace')}")
+                      resolved = merged.stdout
+                  reason = "Azure on overlapping application hunks" if choice == "--theirs" else "GitHub on overlapping documentation hunks"
+
+              if any(line.startswith((b"<<<<<<< ", b">>>>>>> ", b"======="))
+                     for line in resolved.splitlines()):
+                  raise SystemExit("Unresolved conflict marker in " + path)
+              if path == "Controllers/DonHangController.ashx":
+                  # Preserve existing deposit allocation columns and include Azure's
+                  # new export-approval flag in the order listing.
+                  required = [
+                      b"AS daphanbo", b"AS cocconlai", b") activePb",
+                      b"as cho_xuat",
+                  ]
+                  for marker in required:
+                      if marker not in resolved:
+                          raise SystemExit(f"Order-controller invariant missing: {marker!r}")
+              pathlib.Path(path).write_bytes(resolved)
+              git("add", "--", path)
+              print("RESOLVED", path, reason, "bytes", len(resolved))
+
+          if git("diff", "--name-only", "--diff-filter=U").strip():
+              raise SystemExit("Some conflicts remain; no push.")
+          print("ALL_AUDITED_CONFLICTS_RESOLVED")
           PY
-            echo "::endgroup::"
-            exit 1
           fi
           test -f .github/workflows/audit-azure-production-inbound.yml
           test -f docs/AGENT_UI_NAVIGATION.md
