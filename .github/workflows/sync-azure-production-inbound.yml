@@ -1,0 +1,106 @@
+name: Sync Azure production master into GitHub master (safe merge)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/sync-azure-production-inbound.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: anco-inbound-production-sync
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+      EXPECTED_AZURE_HEAD: 26b610275bdfa3c2b20c1315c5d249658645a1b6
+      EXPECTED_SHARED_BASE: 06796652dc8d5689d28ac750101e1fd23a6825df
+    steps:
+      - name: Checkout GitHub master and its complete history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Download verified Azure production master read-only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT" || { echo 'Missing Azure DevOps credential'; exit 1; }
+          auth_header="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          git -c "http.extraheader=$auth_header" fetch --quiet --no-tags --depth=300 "$AZURE_URL" master:refs/remotes/azure/master
+          azure_head="$(git rev-parse refs/remotes/azure/master)"
+          echo "AZURE_MASTER=$azure_head"
+          test "$azure_head" = "$EXPECTED_AZURE_HEAD" || {
+            echo "Azure master changed after audit; a fresh audit is required."
+            exit 1
+          }
+          base="$(git merge-base HEAD refs/remotes/azure/master)"
+          echo "SHARED_BASE=$base"
+          test "$base" = "$EXPECTED_SHARED_BASE" || {
+            echo "Merge-base changed since audit; refusing unreviewed merge."
+            exit 1
+          }
+          unsafe="$(git diff --name-only "$base" refs/remotes/azure/master | grep -Ei '(^|/)(web[.]config|[.]env([^/]*|$)|[^/]*[.]pfx|[^/]*[.]pem|[^/]*[.]key|[^/]*[.]p12|[^/]*[.]publishsettings|[^/]*[.]secrets?)$' || true)"
+          if [ -n "$unsafe" ]; then
+            echo "Production delta contains sensitive paths. No merge performed."
+            printf '%s\n' "$unsafe"
+            exit 1
+          fi
+          removed="$(git diff --name-only --diff-filter=D "$base" refs/remotes/azure/master)"
+          if [ -n "$removed" ]; then
+            echo "Production removed files; separate review required."
+            printf '%s\n' "$removed"
+            exit 1
+          fi
+
+      - name: Merge both histories without losing GitHub-only changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "AncoTrading Production Sync"
+          git config user.email "actions@users.noreply.github.com"
+          # A real merge preserves both lines of ancestry and the existing
+          # GitHub-only docs, workflows and independently developed code.
+          if ! git merge --no-ff --no-commit --no-edit refs/remotes/azure/master; then
+            echo "::error::Git merge has conflicting files; GitHub and Azure remain unchanged."
+            git diff --name-only --diff-filter=U
+            exit 1
+          fi
+          test -f .github/workflows/audit-azure-production-inbound.yml
+          test -f docs/AGENT_UI_NAVIGATION.md
+          test -f AGENTS.md
+          removed="$(git diff --cached --name-only --diff-filter=D)"
+          if [ -n "$removed" ]; then
+            echo "Merge would delete GitHub files. Aborting."
+            printf '%s\n' "$removed"
+            exit 1
+          fi
+          echo "::group::Combined merge statistics"
+          git diff --cached --stat | tail -100
+          echo "::endgroup::"
+          git commit -m "merge: bring verified Azure production updates into GitHub master"
+          echo "MERGED_SHA=$(git rev-parse HEAD)"
+
+      - name: Push only to GitHub master, never to Azure
+        shell: bash
+        run: |
+          set -euo pipefail
+          git push origin HEAD:refs/heads/master
+          remote="$(git ls-remote origin refs/heads/master | cut -f1)"
+          test "$remote" = "$(git rev-parse HEAD)"
+          echo "GITHUB_MASTER_SYNC_SUCCESS=$remote"
+          {
+            echo "## Azure production -> GitHub master"
+            echo "Azure source: \`$EXPECTED_AZURE_HEAD\`"
+            echo "GitHub merge: \`$remote\`"
+            echo "No Azure branch, database, or production environment was modified."
+          } >> "$GITHUB_STEP_SUMMARY"
