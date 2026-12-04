@@ -73,6 +73,30 @@ jobs:
           if ! git merge --no-ff --no-commit --no-edit refs/remotes/azure/master; then
             echo "::error::Git merge has conflicting files; GitHub and Azure remain unchanged."
             git diff --name-only --diff-filter=U
+            echo "::group::DonHangController overlapping edits for manual-safe resolution"
+            python3 - <<'PY'
+          from pathlib import Path
+          path=Path("Controllers/DonHangController.ashx")
+          lines=path.read_text(encoding="utf-8-sig").splitlines()
+          printing=False
+          total=0
+          for index,line in enumerate(lines):
+              if line.startswith("<<<<<<< "):
+                  printing=True
+                  print("CONFLICT_AT_LINE",index+1)
+                  for context in lines[max(0,index-3):index]:
+                      print(context)
+              if printing:
+                  print(line)
+                  total+=1
+              if printing and line.startswith(">>>>>>> "):
+                  printing=False
+                  print("END_CONFLICT")
+              if total>=280:
+                  print("TRUNCATED_CONFLICT_OUTPUT")
+                  break
+          PY
+            echo "::endgroup::"
             exit 1
           fi
           test -f .github/workflows/audit-azure-production-inbound.yml
