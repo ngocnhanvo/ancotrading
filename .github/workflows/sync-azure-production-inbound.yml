@@ -70,7 +70,7 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           # A real merge preserves both lines of ancestry and the existing
           # GitHub-only docs, workflows and independently developed code.
-          if ! git merge --no-ff --no-commit --no-edit refs/remotes/azure/master; then
+          if ! git merge --squash --no-commit refs/remotes/azure/master; then
             echo "Reviewing and resolving exactly three audited conflicts."
             python3 - <<'PY'
           import pathlib
@@ -151,8 +151,9 @@ jobs:
           echo "::group::Combined merge statistics"
           git diff --cached --stat | tail -100
           echo "::endgroup::"
-          git commit -m "merge: bring verified Azure production updates into GitHub master"
-          echo "MERGED_SHA=$(git rev-parse HEAD)"
+          git commit -m "sync: incorporate Azure production master 26b61027 while preserving GitHub history"
+          echo "SYNCED_SHA=$(git rev-parse HEAD)"
+          test "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 2
 
       - name: Push only to GitHub master, never to Azure
         shell: bash
@@ -165,6 +166,6 @@ jobs:
           {
             echo "## Azure production -> GitHub master"
             echo "Azure source: \`$EXPECTED_AZURE_HEAD\`"
-            echo "GitHub merge: \`$remote\`"
+            echo "GitHub sync commit: \`$remote\`"
             echo "No Azure branch, database, or production environment was modified."
           } >> "$GITHUB_STEP_SUMMARY"
