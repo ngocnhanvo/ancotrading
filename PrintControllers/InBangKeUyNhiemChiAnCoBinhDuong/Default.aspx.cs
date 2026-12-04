@@ -28,6 +28,7 @@ public partial class PrintControllers_InBangKeUyNhiemChiAnCoBinhDuong_Default : 
                 cttc.ngaychi AS DenNgay,
                 ISNULL(cttc.ngaychi, tc.ngaylapphieu) AS NgayDNTT,
                 dtkd.ten_dtkd AS TenCongTy,
+                dtkd.masothue AS MaSoThue,
                 dtkd.so_taikhoan AS SoTK,
                 dtkd.nganhang AS NganHang,
                 ROUND(
@@ -134,6 +135,7 @@ public partial class PrintControllers_InBangKeUyNhiemChiAnCoBinhDuong_Default : 
         Response.Write("<th>Số tiền</th>");
         Response.Write("<th>Nội dung</th>");
         Response.Write("<th>Ghi chú</th>");
+            Response.Write("<th>Mã Số Thuế</th>");
         //Response.Write("<th>NGÀY UNC</th>");
         Response.Write("</tr>");
 
@@ -151,13 +153,14 @@ public partial class PrintControllers_InBangKeUyNhiemChiAnCoBinhDuong_Default : 
             Response.Write("<td class='right'>" + FormatMoney(r["SoTien"]) + "</td>");
             Response.Write("<td>" + Server.HtmlEncode(r["NoiDung"].ToString()) + "</td>");
             Response.Write("<td>" + Server.HtmlEncode(r["GhiChu"].ToString()) + "</td>");
+            Response.Write("<td class='sotk'>" + Server.HtmlEncode(FormatSoTK(r["MaSoThue"])) + "</td>");
             //Response.Write("<td class='center'>" + FormatDate(r["NgayUNC"]) + "</td>");
             Response.Write("</tr>");
         }
 
         // Dòng tổng tiền
         Response.Write("<tr>");
-        Response.Write("<td colspan='5' class='center bold'>TỔNG CỘNG</td>");
+        Response.Write("<td colspan='6' class='center bold'>TỔNG CỘNG</td>");
         Response.Write("<td class='right bold'>" + FormatMoney(tongTien) + "</td>");
         Response.Write("<td colspan='2'></td>");
         Response.Write("</tr>");

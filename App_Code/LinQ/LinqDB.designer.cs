@@ -1,4 +1,4 @@
-//Update at 10/09/2026 14:30:22
+//Update at 08/10/2026 19:43:17
 #pragma warning disable 1591
 using System;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 
 
-[global::System.Data.Linq.Mapping.DatabaseAttribute(Name="ancotrading2019")]
+[global::System.Data.Linq.Mapping.DatabaseAttribute(Name="ancotrading.15.09.26")]
 public partial class LinqDBDataContext : System.Data.Linq.DataContext
 {
 private static System.Data.Linq.Mapping.MappingSource mappingSource = new AttributeMappingSource();
@@ -368,9 +368,6 @@ partial void Deleterpt_tonghopdoanhthuchiphi(rpt_tonghopdoanhthuchiphi instance)
 partial void InserSheet1_(Sheet1_ instance);
 partial void UpdateSheet1_(Sheet1_ instance);
 partial void DeleteSheet1_(Sheet1_ instance);
-partial void Insersysdiagrams(sysdiagrams instance);
-partial void Updatesysdiagrams(sysdiagrams instance);
-partial void Deletesysdiagrams(sysdiagrams instance);
 partial void Insertmp_donhang_(tmp_donhang_ instance);
 partial void Updatetmp_donhang_(tmp_donhang_ instance);
 partial void Deletetmp_donhang_(tmp_donhang_ instance);
@@ -1236,13 +1233,6 @@ public System.Data.Linq.Table<Sheet1_> Sheet1_s
 get
 {
 return this.GetTable<Sheet1_>();
-}
-}
-public System.Data.Linq.Table<sysdiagrams> sysdiagramses
-{
-get
-{
-return this.GetTable<sysdiagrams>();
 }
 }
 public System.Data.Linq.Table<tmp_donhang_> tmp_donhang_s
@@ -9850,6 +9840,14 @@ private System.Nullable<System.DateTime> _ngay_tigia;
 private string _trangthai;
 private System.Nullable<bool> _vinhgia_vnd;
 private string _trangthaiHDLH;
+private System.Nullable<bool> _kiem_final;
+private System.Nullable<bool> _gui_report_khachhang;
+private System.Nullable<bool> _phuntrung_dacbiet;
+private System.Nullable<bool> _khong_phuntrung;
+private string _basevn_trangthai;
+private System.Nullable<System.DateTime> _basevn_ngaygui;
+private string _basevn_ketqua;
+private System.Nullable<System.DateTime> _ngayxonghang_dieuchinh;
 #region Extensibility Method Definitions
 partial void OnLoaded();
 partial void OnValidate(System.Data.Linq.ChangeAction action);
@@ -9908,6 +9906,22 @@ partial void Onvinhgia_vndChanging(System.Nullable<bool> value);
 partial void Onvinhgia_vndChanged();
 partial void OntrangthaiHDLHChanging(string value);
 partial void OntrangthaiHDLHChanged();
+partial void Onkiem_finalChanging(System.Nullable<bool> value);
+partial void Onkiem_finalChanged();
+partial void Ongui_report_khachhangChanging(System.Nullable<bool> value);
+partial void Ongui_report_khachhangChanged();
+partial void Onphuntrung_dacbietChanging(System.Nullable<bool> value);
+partial void Onphuntrung_dacbietChanged();
+partial void Onkhong_phuntrungChanging(System.Nullable<bool> value);
+partial void Onkhong_phuntrungChanged();
+partial void Onbasevn_trangthaiChanging(string value);
+partial void Onbasevn_trangthaiChanged();
+partial void Onbasevn_ngayguiChanging(System.Nullable<System.DateTime> value);
+partial void Onbasevn_ngayguiChanged();
+partial void Onbasevn_ketquaChanging(string value);
+partial void Onbasevn_ketquaChanged();
+partial void Onngayxonghang_dieuchinhChanging(System.Nullable<System.DateTime> value);
+partial void Onngayxonghang_dieuchinhChanged();
 #endregion
 public c_danhsachdathang()
 {
@@ -10426,6 +10440,158 @@ this.OntrangthaiHDLHChanged();
 }
 }
 }
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_kiem_final", DbType="Bit NOT NULL", CanBeNull=false , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<bool> @kiem_final
+{
+get
+{
+return this._kiem_final;
+}
+set
+{
+if ((this._kiem_final != value))
+{
+this.Onkiem_finalChanging(value);
+this.SendPropertyChanging();
+this._kiem_final = value;
+this.SendPropertyChanged("kiem_final");
+this.Onkiem_finalChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_gui_report_khachhang", DbType="Bit NOT NULL", CanBeNull=false , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<bool> @gui_report_khachhang
+{
+get
+{
+return this._gui_report_khachhang;
+}
+set
+{
+if ((this._gui_report_khachhang != value))
+{
+this.Ongui_report_khachhangChanging(value);
+this.SendPropertyChanging();
+this._gui_report_khachhang = value;
+this.SendPropertyChanged("gui_report_khachhang");
+this.Ongui_report_khachhangChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_phuntrung_dacbiet", DbType="Bit NOT NULL", CanBeNull=false , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<bool> @phuntrung_dacbiet
+{
+get
+{
+return this._phuntrung_dacbiet;
+}
+set
+{
+if ((this._phuntrung_dacbiet != value))
+{
+this.Onphuntrung_dacbietChanging(value);
+this.SendPropertyChanging();
+this._phuntrung_dacbiet = value;
+this.SendPropertyChanged("phuntrung_dacbiet");
+this.Onphuntrung_dacbietChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_khong_phuntrung", DbType="Bit NOT NULL", CanBeNull=false , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<bool> @khong_phuntrung
+{
+get
+{
+return this._khong_phuntrung;
+}
+set
+{
+if ((this._khong_phuntrung != value))
+{
+this.Onkhong_phuntrungChanging(value);
+this.SendPropertyChanging();
+this._khong_phuntrung = value;
+this.SendPropertyChanged("khong_phuntrung");
+this.Onkhong_phuntrungChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_basevn_trangthai", DbType="Nvarchar(30)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public string @basevn_trangthai
+{
+get
+{
+return this._basevn_trangthai;
+}
+set
+{
+if ((this._basevn_trangthai != value))
+{
+this.Onbasevn_trangthaiChanging(value);
+this.SendPropertyChanging();
+this._basevn_trangthai = value;
+this.SendPropertyChanged("basevn_trangthai");
+this.Onbasevn_trangthaiChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_basevn_ngaygui", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @basevn_ngaygui
+{
+get
+{
+return this._basevn_ngaygui;
+}
+set
+{
+if ((this._basevn_ngaygui != value))
+{
+this.Onbasevn_ngayguiChanging(value);
+this.SendPropertyChanging();
+this._basevn_ngaygui = value;
+this.SendPropertyChanged("basevn_ngaygui");
+this.Onbasevn_ngayguiChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_basevn_ketqua", DbType="Nvarchar(MAX)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public string @basevn_ketqua
+{
+get
+{
+return this._basevn_ketqua;
+}
+set
+{
+if ((this._basevn_ketqua != value))
+{
+this.Onbasevn_ketquaChanging(value);
+this.SendPropertyChanging();
+this._basevn_ketqua = value;
+this.SendPropertyChanged("basevn_ketqua");
+this.Onbasevn_ketquaChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngayxonghang_dieuchinh", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngayxonghang_dieuchinh
+{
+get
+{
+return this._ngayxonghang_dieuchinh;
+}
+set
+{
+if ((this._ngayxonghang_dieuchinh != value))
+{
+this.Onngayxonghang_dieuchinhChanging(value);
+this.SendPropertyChanging();
+this._ngayxonghang_dieuchinh = value;
+this.SendPropertyChanged("ngayxonghang_dieuchinh");
+this.Onngayxonghang_dieuchinhChanged();
+}
+}
+}
 public event PropertyChangingEventHandler PropertyChanging;
 public event PropertyChangedEventHandler PropertyChanged;
 protected virtual void SendPropertyChanging()
@@ -10491,7 +10657,6 @@ private System.Nullable<decimal> _giachuan;
 private System.Nullable<double> _discount;
 private string _barcode;
 private System.Nullable<decimal> _phi;
-private System.Nullable<decimal> _phitru;
 private System.Nullable<bool> _editphi;
 private string _code_cl;
 private string _md_chungloai_id;
@@ -10506,6 +10671,9 @@ private System.Nullable<decimal> _n_w_master;
 private System.Nullable<decimal> _g_w_inner;
 private System.Nullable<decimal> _g_w_master;
 private System.Nullable<decimal> _ofpack;
+private System.Nullable<decimal> _phitru;
+private System.Nullable<decimal> _phi_pb;
+private System.Nullable<decimal> _phitru_pb;
 #region Extensibility Method Definitions
 partial void OnLoaded();
 partial void OnValidate(System.Data.Linq.ChangeAction action);
@@ -10594,8 +10762,6 @@ partial void OnbarcodeChanging(string value);
 partial void OnbarcodeChanged();
 partial void OnphiChanging(System.Nullable<decimal> value);
 partial void OnphiChanged();
-partial void OnphitruChanging(System.Nullable<decimal> value);
-partial void OnphitruChanged();
 partial void OneditphiChanging(System.Nullable<bool> value);
 partial void OneditphiChanged();
 partial void Oncode_clChanging(string value);
@@ -10624,6 +10790,12 @@ partial void Ong_w_masterChanging(System.Nullable<decimal> value);
 partial void Ong_w_masterChanged();
 partial void OnofpackChanging(System.Nullable<decimal> value);
 partial void OnofpackChanged();
+partial void OnphitruChanging(System.Nullable<decimal> value);
+partial void OnphitruChanged();
+partial void Onphi_pbChanging(System.Nullable<decimal> value);
+partial void Onphi_pbChanged();
+partial void Onphitru_pbChanging(System.Nullable<decimal> value);
+partial void Onphitru_pbChanged();
 #endregion
 public c_dongdonhang()
 {
@@ -11427,25 +11599,6 @@ this.OnphiChanged();
 }
 }
 }
-[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_phitru", DbType="Numeric", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
-public System.Nullable<decimal> @phitru
-{
-get
-{
-return this._phitru;
-}
-set
-{
-if ((this._phitru != value))
-{
-this.OnphitruChanging(value);
-this.SendPropertyChanging();
-this._phitru = value;
-this.SendPropertyChanged("phitru");
-this.OnphitruChanged();
-}
-}
-}
 [global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_editphi", DbType="Bit", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
 public System.Nullable<bool> @editphi
 {
@@ -11709,6 +11862,63 @@ this.SendPropertyChanging();
 this._ofpack = value;
 this.SendPropertyChanged("ofpack");
 this.OnofpackChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_phitru", DbType="Numeric", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<decimal> @phitru
+{
+get
+{
+return this._phitru;
+}
+set
+{
+if ((this._phitru != value))
+{
+this.OnphitruChanging(value);
+this.SendPropertyChanging();
+this._phitru = value;
+this.SendPropertyChanged("phitru");
+this.OnphitruChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_phi_pb", DbType="Decimal(18,0)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<decimal> @phi_pb
+{
+get
+{
+return this._phi_pb;
+}
+set
+{
+if ((this._phi_pb != value))
+{
+this.Onphi_pbChanging(value);
+this.SendPropertyChanging();
+this._phi_pb = value;
+this.SendPropertyChanged("phi_pb");
+this.Onphi_pbChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_phitru_pb", DbType="Decimal(18,0)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<decimal> @phitru_pb
+{
+get
+{
+return this._phitru_pb;
+}
+set
+{
+if ((this._phitru_pb != value))
+{
+this.Onphitru_pbChanging(value);
+this.SendPropertyChanging();
+this._phitru_pb = value;
+this.SendPropertyChanged("phitru_pb");
+this.Onphitru_pbChanged();
 }
 }
 }
@@ -23512,6 +23722,21 @@ private System.Nullable<decimal> _cbm_conlai;
 private System.Nullable<System.DateTime> _ngaykhachkiem;
 private System.Nullable<bool> _khongkhachkiem;
 private string _nhanvienct;
+private System.Nullable<System.DateTime> _ngaykiem_inline;
+private string _ketquakiem_inline;
+private System.Nullable<System.DateTime> _ngaykiem_loading;
+private string _ketquakiem_loading;
+private System.Nullable<System.DateTime> _ngayxuongguilayout;
+private System.Nullable<System.DateTime> _ngayxacnhanlayout;
+private System.Nullable<System.DateTime> _ngaycotem_baobi;
+private System.Nullable<System.DateTime> _ngaykiem_final;
+private string _ketquakiem_final;
+private System.Nullable<System.DateTime> _ngaykiem_final_cuoicung;
+private string _ketquakiem_final_cuoicung;
+private System.Nullable<bool> _xuong_kiem_final;
+private System.Nullable<System.DateTime> _ngayxuongkiem_final;
+private string _ketquaxuongkiem_final;
+private System.Nullable<System.DateTime> _ngayBHXN;
 #region Extensibility Method Definitions
 partial void OnLoaded();
 partial void OnValidate(System.Data.Linq.ChangeAction action);
@@ -23586,6 +23811,36 @@ partial void OnkhongkhachkiemChanging(System.Nullable<bool> value);
 partial void OnkhongkhachkiemChanged();
 partial void OnnhanvienctChanging(string value);
 partial void OnnhanvienctChanged();
+partial void Onngaykiem_inlineChanging(System.Nullable<System.DateTime> value);
+partial void Onngaykiem_inlineChanged();
+partial void Onketquakiem_inlineChanging(string value);
+partial void Onketquakiem_inlineChanged();
+partial void Onngaykiem_loadingChanging(System.Nullable<System.DateTime> value);
+partial void Onngaykiem_loadingChanged();
+partial void Onketquakiem_loadingChanging(string value);
+partial void Onketquakiem_loadingChanged();
+partial void OnngayxuongguilayoutChanging(System.Nullable<System.DateTime> value);
+partial void OnngayxuongguilayoutChanged();
+partial void OnngayxacnhanlayoutChanging(System.Nullable<System.DateTime> value);
+partial void OnngayxacnhanlayoutChanged();
+partial void Onngaycotem_baobiChanging(System.Nullable<System.DateTime> value);
+partial void Onngaycotem_baobiChanged();
+partial void Onngaykiem_finalChanging(System.Nullable<System.DateTime> value);
+partial void Onngaykiem_finalChanged();
+partial void Onketquakiem_finalChanging(string value);
+partial void Onketquakiem_finalChanged();
+partial void Onngaykiem_final_cuoicungChanging(System.Nullable<System.DateTime> value);
+partial void Onngaykiem_final_cuoicungChanged();
+partial void Onketquakiem_final_cuoicungChanging(string value);
+partial void Onketquakiem_final_cuoicungChanged();
+partial void Onxuong_kiem_finalChanging(System.Nullable<bool> value);
+partial void Onxuong_kiem_finalChanged();
+partial void Onngayxuongkiem_finalChanging(System.Nullable<System.DateTime> value);
+partial void Onngayxuongkiem_finalChanged();
+partial void Onketquaxuongkiem_finalChanging(string value);
+partial void Onketquaxuongkiem_finalChanged();
+partial void OnngayBHXNChanging(System.Nullable<System.DateTime> value);
+partial void OnngayBHXNChanged();
 #endregion
 public c_kehoachxuathang()
 {
@@ -24253,6 +24508,291 @@ this.SendPropertyChanging();
 this._nhanvienct = value;
 this.SendPropertyChanged("nhanvienct");
 this.OnnhanvienctChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngaykiem_inline", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngaykiem_inline
+{
+get
+{
+return this._ngaykiem_inline;
+}
+set
+{
+if ((this._ngaykiem_inline != value))
+{
+this.Onngaykiem_inlineChanging(value);
+this.SendPropertyChanging();
+this._ngaykiem_inline = value;
+this.SendPropertyChanged("ngaykiem_inline");
+this.Onngaykiem_inlineChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ketquakiem_inline", DbType="Nvarchar(2000)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public string @ketquakiem_inline
+{
+get
+{
+return this._ketquakiem_inline;
+}
+set
+{
+if ((this._ketquakiem_inline != value))
+{
+this.Onketquakiem_inlineChanging(value);
+this.SendPropertyChanging();
+this._ketquakiem_inline = value;
+this.SendPropertyChanged("ketquakiem_inline");
+this.Onketquakiem_inlineChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngaykiem_loading", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngaykiem_loading
+{
+get
+{
+return this._ngaykiem_loading;
+}
+set
+{
+if ((this._ngaykiem_loading != value))
+{
+this.Onngaykiem_loadingChanging(value);
+this.SendPropertyChanging();
+this._ngaykiem_loading = value;
+this.SendPropertyChanged("ngaykiem_loading");
+this.Onngaykiem_loadingChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ketquakiem_loading", DbType="Nvarchar(2000)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public string @ketquakiem_loading
+{
+get
+{
+return this._ketquakiem_loading;
+}
+set
+{
+if ((this._ketquakiem_loading != value))
+{
+this.Onketquakiem_loadingChanging(value);
+this.SendPropertyChanging();
+this._ketquakiem_loading = value;
+this.SendPropertyChanged("ketquakiem_loading");
+this.Onketquakiem_loadingChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngayxuongguilayout", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngayxuongguilayout
+{
+get
+{
+return this._ngayxuongguilayout;
+}
+set
+{
+if ((this._ngayxuongguilayout != value))
+{
+this.OnngayxuongguilayoutChanging(value);
+this.SendPropertyChanging();
+this._ngayxuongguilayout = value;
+this.SendPropertyChanged("ngayxuongguilayout");
+this.OnngayxuongguilayoutChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngayxacnhanlayout", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngayxacnhanlayout
+{
+get
+{
+return this._ngayxacnhanlayout;
+}
+set
+{
+if ((this._ngayxacnhanlayout != value))
+{
+this.OnngayxacnhanlayoutChanging(value);
+this.SendPropertyChanging();
+this._ngayxacnhanlayout = value;
+this.SendPropertyChanged("ngayxacnhanlayout");
+this.OnngayxacnhanlayoutChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngaycotem_baobi", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngaycotem_baobi
+{
+get
+{
+return this._ngaycotem_baobi;
+}
+set
+{
+if ((this._ngaycotem_baobi != value))
+{
+this.Onngaycotem_baobiChanging(value);
+this.SendPropertyChanging();
+this._ngaycotem_baobi = value;
+this.SendPropertyChanged("ngaycotem_baobi");
+this.Onngaycotem_baobiChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngaykiem_final", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngaykiem_final
+{
+get
+{
+return this._ngaykiem_final;
+}
+set
+{
+if ((this._ngaykiem_final != value))
+{
+this.Onngaykiem_finalChanging(value);
+this.SendPropertyChanging();
+this._ngaykiem_final = value;
+this.SendPropertyChanged("ngaykiem_final");
+this.Onngaykiem_finalChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ketquakiem_final", DbType="Nvarchar(MAX)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public string @ketquakiem_final
+{
+get
+{
+return this._ketquakiem_final;
+}
+set
+{
+if ((this._ketquakiem_final != value))
+{
+this.Onketquakiem_finalChanging(value);
+this.SendPropertyChanging();
+this._ketquakiem_final = value;
+this.SendPropertyChanged("ketquakiem_final");
+this.Onketquakiem_finalChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngaykiem_final_cuoicung", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngaykiem_final_cuoicung
+{
+get
+{
+return this._ngaykiem_final_cuoicung;
+}
+set
+{
+if ((this._ngaykiem_final_cuoicung != value))
+{
+this.Onngaykiem_final_cuoicungChanging(value);
+this.SendPropertyChanging();
+this._ngaykiem_final_cuoicung = value;
+this.SendPropertyChanged("ngaykiem_final_cuoicung");
+this.Onngaykiem_final_cuoicungChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ketquakiem_final_cuoicung", DbType="Nvarchar(MAX)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public string @ketquakiem_final_cuoicung
+{
+get
+{
+return this._ketquakiem_final_cuoicung;
+}
+set
+{
+if ((this._ketquakiem_final_cuoicung != value))
+{
+this.Onketquakiem_final_cuoicungChanging(value);
+this.SendPropertyChanging();
+this._ketquakiem_final_cuoicung = value;
+this.SendPropertyChanged("ketquakiem_final_cuoicung");
+this.Onketquakiem_final_cuoicungChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_xuong_kiem_final", DbType="Bit", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<bool> @xuong_kiem_final
+{
+get
+{
+return this._xuong_kiem_final;
+}
+set
+{
+if ((this._xuong_kiem_final != value))
+{
+this.Onxuong_kiem_finalChanging(value);
+this.SendPropertyChanging();
+this._xuong_kiem_final = value;
+this.SendPropertyChanged("xuong_kiem_final");
+this.Onxuong_kiem_finalChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngayxuongkiem_final", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngayxuongkiem_final
+{
+get
+{
+return this._ngayxuongkiem_final;
+}
+set
+{
+if ((this._ngayxuongkiem_final != value))
+{
+this.Onngayxuongkiem_finalChanging(value);
+this.SendPropertyChanging();
+this._ngayxuongkiem_final = value;
+this.SendPropertyChanged("ngayxuongkiem_final");
+this.Onngayxuongkiem_finalChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ketquaxuongkiem_final", DbType="Nvarchar(MAX)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public string @ketquaxuongkiem_final
+{
+get
+{
+return this._ketquaxuongkiem_final;
+}
+set
+{
+if ((this._ketquaxuongkiem_final != value))
+{
+this.Onketquaxuongkiem_finalChanging(value);
+this.SendPropertyChanging();
+this._ketquaxuongkiem_final = value;
+this.SendPropertyChanged("ketquaxuongkiem_final");
+this.Onketquaxuongkiem_finalChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ngayBHXN", DbType="Datetime", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<System.DateTime> @ngayBHXN
+{
+get
+{
+return this._ngayBHXN;
+}
+set
+{
+if ((this._ngayBHXN != value))
+{
+this.OnngayBHXNChanging(value);
+this.SendPropertyChanging();
+this._ngayBHXN = value;
+this.SendPropertyChanged("ngayBHXN");
+this.OnngayBHXNChanged();
 }
 }
 }
@@ -25544,7 +26084,6 @@ private string _mota;
 private System.Nullable<bool> _hoatdong;
 private string _md_doitackinhdoanh_id;
 private System.Nullable<decimal> _tiendatcoc;
-private System.Nullable<decimal> _tiendatcocPO;
 private System.Nullable<decimal> _tiendatra;
 private System.Nullable<decimal> _tienconlai;
 private System.Nullable<bool> _thanhtoanxong;
@@ -25573,6 +26112,7 @@ private System.Nullable<System.DateTime> _ngayPayMent;
 private System.Nullable<System.DateTime> _ngayTelLex;
 private string _ghichuCT;
 private System.Nullable<bool> _soinv_theochuan;
+private System.Nullable<decimal> _tiendatcocPO;
 #region Extensibility Method Definitions
 partial void OnLoaded();
 partial void OnValidate(System.Data.Linq.ChangeAction action);
@@ -25647,8 +26187,6 @@ partial void Onmd_doitackinhdoanh_idChanging(string value);
 partial void Onmd_doitackinhdoanh_idChanged();
 partial void OntiendatcocChanging(System.Nullable<decimal> value);
 partial void OntiendatcocChanged();
-partial void OntiendatcocPOChanging(System.Nullable<decimal> value);
-partial void OntiendatcocPOChanged();
 partial void OntiendatraChanging(System.Nullable<decimal> value);
 partial void OntiendatraChanged();
 partial void OntienconlaiChanging(System.Nullable<decimal> value);
@@ -25705,6 +26243,8 @@ partial void OnghichuCTChanging(string value);
 partial void OnghichuCTChanged();
 partial void Onsoinv_theochuanChanging(System.Nullable<bool> value);
 partial void Onsoinv_theochuanChanged();
+partial void OntiendatcocPOChanging(System.Nullable<decimal> value);
+partial void OntiendatcocPOChanged();
 #endregion
 public c_packinginvoice()
 {
@@ -26375,25 +26915,6 @@ this.OntiendatcocChanged();
 }
 }
 }
-[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_tiendatcocPO", DbType="Numeric", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
-public System.Nullable<decimal> @tiendatcocPO
-{
-get
-{
-return this._tiendatcocPO;
-}
-set
-{
-if ((this._tiendatcocPO != value))
-{
-this.OntiendatcocPOChanging(value);
-this.SendPropertyChanging();
-this._tiendatcocPO = value;
-this.SendPropertyChanged("tiendatcocPO");
-this.OntiendatcocPOChanged();
-}
-}
-}
 [global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_tiendatra", DbType="Numeric", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
 public System.Nullable<decimal> @tiendatra
 {
@@ -26926,6 +27447,25 @@ this.Onsoinv_theochuanChanged();
 }
 }
 }
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_tiendatcocPO", DbType="Numeric", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<decimal> @tiendatcocPO
+{
+get
+{
+return this._tiendatcocPO;
+}
+set
+{
+if ((this._tiendatcocPO != value))
+{
+this.OntiendatcocPOChanging(value);
+this.SendPropertyChanging();
+this._tiendatcocPO = value;
+this.SendPropertyChanged("tiendatcocPO");
+this.OntiendatcocPOChanged();
+}
+}
+}
 public event PropertyChangingEventHandler PropertyChanging;
 public event PropertyChangedEventHandler PropertyChanged;
 protected virtual void SendPropertyChanging()
@@ -27266,6 +27806,7 @@ private System.Nullable<bool> _tracho_ncc;
 private string _dsncc_check_ptr;
 private string _dsncc_check_chhet;
 private System.Nullable<bool> _sauHL;
+private System.Nullable<bool> _daphanbo;
 #region Extensibility Method Definitions
 partial void OnLoaded();
 partial void OnValidate(System.Data.Linq.ChangeAction action);
@@ -27312,6 +27853,8 @@ partial void Ondsncc_check_chhetChanging(string value);
 partial void Ondsncc_check_chhetChanged();
 partial void OnsauHLChanging(System.Nullable<bool> value);
 partial void OnsauHLChanged();
+partial void OndaphanboChanging(System.Nullable<bool> value);
+partial void OndaphanboChanged();
 #endregion
 public c_phidonhang()
 {
@@ -27713,6 +28256,25 @@ this.SendPropertyChanging();
 this._sauHL = value;
 this.SendPropertyChanged("sauHL");
 this.OnsauHLChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_daphanbo", DbType="Bit", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public System.Nullable<bool> @daphanbo
+{
+get
+{
+return this._daphanbo;
+}
+set
+{
+if ((this._daphanbo != value))
+{
+this.OndaphanboChanging(value);
+this.SendPropertyChanging();
+this._daphanbo = value;
+this.SendPropertyChanged("daphanbo");
+this.OndaphanboChanged();
 }
 }
 }
@@ -47780,7 +48342,6 @@ private static PropertyChangingEventArgs emptyChangingEventArgs = new PropertyCh
 private string _md_phieuthongtinsanpham_sanpham_id;
 private string _md_phieuthongtinsanpham_id;
 private string _md_sanpham_id;
-private string _ma_sanpham;
 private System.Nullable<bool> _chungloai;
 private System.Nullable<bool> _kieudang;
 private System.Nullable<bool> _chucnang;
@@ -47798,6 +48359,7 @@ private System.Nullable<System.DateTime> _ngaycapnhat;
 private string _nguoicapnhat;
 private string _mota;
 private System.Nullable<bool> _hoatdong;
+private string _ma_sanpham;
 #region Extensibility Method Definitions
 partial void OnLoaded();
 partial void OnValidate(System.Data.Linq.ChangeAction action);
@@ -47808,8 +48370,6 @@ partial void Onmd_phieuthongtinsanpham_idChanging(string value);
 partial void Onmd_phieuthongtinsanpham_idChanged();
 partial void Onmd_sanpham_idChanging(string value);
 partial void Onmd_sanpham_idChanged();
-partial void Onma_sanphamChanging(string value);
-partial void Onma_sanphamChanged();
 partial void OnchungloaiChanging(System.Nullable<bool> value);
 partial void OnchungloaiChanged();
 partial void OnkieudangChanging(System.Nullable<bool> value);
@@ -47844,6 +48404,8 @@ partial void OnmotaChanging(string value);
 partial void OnmotaChanged();
 partial void OnhoatdongChanging(System.Nullable<bool> value);
 partial void OnhoatdongChanged();
+partial void Onma_sanphamChanging(string value);
+partial void Onma_sanphamChanged();
 #endregion
 public md_phieuthongtinsanpham_sanpham()
 {
@@ -47903,25 +48465,6 @@ this.SendPropertyChanging();
 this._md_sanpham_id = value;
 this.SendPropertyChanged("md_sanpham_id");
 this.Onmd_sanpham_idChanged();
-}
-}
-}
-[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ma_sanpham", DbType="Nvarchar(150)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
-public string @ma_sanpham
-{
-get
-{
-return this._ma_sanpham;
-}
-set
-{
-if ((this._ma_sanpham != value))
-{
-this.Onma_sanphamChanging(value);
-this.SendPropertyChanging();
-this._ma_sanpham = value;
-this.SendPropertyChanged("ma_sanpham");
-this.Onma_sanphamChanged();
 }
 }
 }
@@ -48245,6 +48788,25 @@ this.SendPropertyChanging();
 this._hoatdong = value;
 this.SendPropertyChanged("hoatdong");
 this.OnhoatdongChanged();
+}
+}
+}
+[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_ma_sanpham", DbType="Nvarchar(150)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
+public string @ma_sanpham
+{
+get
+{
+return this._ma_sanpham;
+}
+set
+{
+if ((this._ma_sanpham != value))
+{
+this.Onma_sanphamChanging(value);
+this.SendPropertyChanging();
+this._ma_sanpham = value;
+this.SendPropertyChanged("ma_sanpham");
+this.Onma_sanphamChanged();
 }
 }
 }
@@ -55445,148 +56007,6 @@ this.SendPropertyChanging();
 this._USER = value;
 this.SendPropertyChanged("USER");
 this.OnUSERChanged();
-}
-}
-}
-public event PropertyChangingEventHandler PropertyChanging;
-public event PropertyChangedEventHandler PropertyChanged;
-protected virtual void SendPropertyChanging()
-{
-if ((this.PropertyChanging != null))
-{
-this.PropertyChanging(this, emptyChangingEventArgs);
-}
-}
-protected virtual void SendPropertyChanged(String propertyName)
-{
-if ((this.PropertyChanged != null))
-{
-this.PropertyChanged(this, new PropertyChangedEventArgs(propertyName));
-}
-}
-}
-
-
-[global::System.Data.Linq.Mapping.TableAttribute(Name="dbo.sysdiagrams")]
-public partial class sysdiagrams : INotifyPropertyChanging, INotifyPropertyChanged
-{
-private static PropertyChangingEventArgs emptyChangingEventArgs = new PropertyChangingEventArgs(String.Empty);
-private string _name;
-private System.Nullable<int> _principal_id;
-private System.Nullable<int> _diagram_id;
-private System.Nullable<int> _version;
-private System.Data.Linq.Binary _definition;
-#region Extensibility Method Definitions
-partial void OnLoaded();
-partial void OnValidate(System.Data.Linq.ChangeAction action);
-partial void OnCreated();
-partial void OnnameChanging(string value);
-partial void OnnameChanged();
-partial void Onprincipal_idChanging(System.Nullable<int> value);
-partial void Onprincipal_idChanged();
-partial void Ondiagram_idChanging(System.Nullable<int> value);
-partial void Ondiagram_idChanged();
-partial void OnversionChanging(System.Nullable<int> value);
-partial void OnversionChanged();
-partial void OndefinitionChanging(System.Data.Linq.Binary value);
-partial void OndefinitionChanged();
-#endregion
-public sysdiagrams()
-{
-OnCreated();
-}
-[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_name", DbType="Nvarchar(128) NOT NULL", CanBeNull=false , UpdateCheck=UpdateCheck.Never)]
-public string @name
-{
-get
-{
-return this._name;
-}
-set
-{
-if ((this._name != value))
-{
-this.OnnameChanging(value);
-this.SendPropertyChanging();
-this._name = value;
-this.SendPropertyChanged("name");
-this.OnnameChanged();
-}
-}
-}
-[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_principal_id", DbType="Int NOT NULL", CanBeNull=false , UpdateCheck=UpdateCheck.Never)]
-public System.Nullable<int> @principal_id
-{
-get
-{
-return this._principal_id;
-}
-set
-{
-if ((this._principal_id != value))
-{
-this.Onprincipal_idChanging(value);
-this.SendPropertyChanging();
-this._principal_id = value;
-this.SendPropertyChanged("principal_id");
-this.Onprincipal_idChanged();
-}
-}
-}
-[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_diagram_id", DbType="Int NOT NULL", CanBeNull=false, IsPrimaryKey=true , UpdateCheck=UpdateCheck.Never)]
-public System.Nullable<int> @diagram_id
-{
-get
-{
-return this._diagram_id;
-}
-set
-{
-if ((this._diagram_id != value))
-{
-this.Ondiagram_idChanging(value);
-this.SendPropertyChanging();
-this._diagram_id = value;
-this.SendPropertyChanged("diagram_id");
-this.Ondiagram_idChanged();
-}
-}
-}
-[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_version", DbType="Int", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
-public System.Nullable<int> @version
-{
-get
-{
-return this._version;
-}
-set
-{
-if ((this._version != value))
-{
-this.OnversionChanging(value);
-this.SendPropertyChanging();
-this._version = value;
-this.SendPropertyChanged("version");
-this.OnversionChanged();
-}
-}
-}
-[global::System.Data.Linq.Mapping.ColumnAttribute(Storage="_definition", DbType="Varbinary(MAX)", CanBeNull=true , UpdateCheck=UpdateCheck.Never)]
-public System.Data.Linq.Binary @definition
-{
-get
-{
-return this._definition;
-}
-set
-{
-if ((this._definition != value))
-{
-this.OndefinitionChanging(value);
-this.SendPropertyChanging();
-this._definition = value;
-this.SendPropertyChanged("definition");
-this.OndefinitionChanged();
 }
 }
 }

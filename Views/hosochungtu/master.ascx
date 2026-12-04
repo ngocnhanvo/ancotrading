@@ -92,7 +92,14 @@
                             }
                         }
 
-                        printURL += `${printType}.aspx?id=${piId}&download=0&tungay=${tungay}&denngay=${denngay}`;
+                        // Xuất theo shipment time phải lọc bằng khoảng ngày, không gửi id của dòng
+                        // đang chọn vì server sẽ ưu tiên id và làm mất điều kiện ngày.
+                        if (printType == 'printHSCT_All') {
+                            printURL += `${printType}.aspx?download=0&tungay=${encodeURIComponent(tungay)}&denngay=${encodeURIComponent(denngay)}`;
+                        }
+                        else {
+                            printURL += `${printType}.aspx?id=${encodeURIComponent(piId || '')}&download=0`;
+                        }
                         let newWindow = window.open(printURL, printName, windowSize);
 
                         if (newWindow) {
@@ -486,6 +493,148 @@
         });
     }
 
+    function funcThayDoiTrangThaiHoSoChungTu() {
+        var $grid = $('#grid_ds_hosochungtu');
+        var id = $grid.jqGrid('getGridParam', 'selrow');
+        if (!id) {
+            alert('Chưa chọn hồ sơ muốn thay đổi trạng thái.');
+            return;
+        }
+
+        var statusOrder = ['HIEULUC', 'DAGUIBC', 'DACOLT', 'DAKEOC', 'KETTHUC'];
+        var statusLabels = {
+            SOANTHAO: 'Soạn Thảo',
+            HIEULUC: 'Hiệu Lực',
+            DAGUIBC: 'Đã Gửi Book Container',
+            DACOLT: 'Có lịch tàu',
+            DAKEOC: 'Đã kéo cont/ Xuất hàng',
+            KETTHUC: 'Kết Thúc'
+        };
+        var statusAliases = {
+            'Soạn Thảo': 'SOANTHAO',
+            'Hiệu lực': 'HIEULUC',
+            'Đã gửi book container': 'DAGUIBC',
+            'Đã có lịch tàu': 'DACOLT',
+            'Có lịch tàu': 'DACOLT',
+            'Đã kéo cont/xuất hàng': 'DAKEOC',
+            'Đã kéo cont/ Xuất hàng': 'DAKEOC',
+            'Kết thúc': 'KETTHUC'
+        };
+        var currentStatusHtml = $grid.jqGrid('getRowData', id).trangthai || '';
+        var currentStatusText = $('<div/>').html(currentStatusHtml).text().replace(/\s+/g, ' ').trim();
+        var currentStatus = statusLabels[currentStatusText] ? currentStatusText : statusAliases[currentStatusText];
+        if (!currentStatus && statusOrder.indexOf(currentStatusText) >= 0) {
+            currentStatus = currentStatusText;
+        }
+
+        var name = 'dialog-thaydoitrangthai-hosochungtu';
+        $('#' + name).remove();
+
+        var content = `
+            <div style="padding:8px 0">
+                <div id="dialog-caution" class="ui-state-highlight ui-corner-all" style="padding:8px; margin-bottom:10px">
+                    Chọn trạng thái mới cho hồ sơ chứng từ.
+                </div>
+                <div id="current-status" style="font-size:12px; margin-bottom:8px"></div>
+                <div id="wait" style="display:none; text-align:center; margin:10px 0">
+                    <img style="width:30px; height:30px" src="iconcollection/loading.gif" />
+                </div>
+                <table style="width:100%">
+                    <tr>
+                        <td style="width:150px"><label for="trangthai-hsct">Trạng thái</label></td>
+                        <td>
+                            <select id="trangthai-hsct" style="width:100%">
+                                <option value="HIEULUC">Hiệu Lực</option>
+                                <option value="DAGUIBC">Đã Gửi Book Container</option>
+                                <option value="DACOLT">Có lịch tàu</option>
+                                <option value="DAKEOC">Đã kéo cont/ Xuất hàng</option>
+                                <option value="KETTHUC">Kết Thúc</option>
+                            </select>
+                        </td>
+                    </tr>
+                </table>
+                <div style="font-size:12px; color:#666; margin-top:10px">
+                    Các trạng thái vận chuyển chỉ được cập nhật khi dữ liệu bắt buộc đã có.
+                </div>
+            </div>`;
+
+        $('body').append(`<div title="Thay đổi trạng thái" id="${name}">${content}</div>`);
+        var $dialog = $('#' + name);
+        var currentStatusIndex = statusOrder.indexOf(currentStatus);
+
+        if (currentStatus === 'SOANTHAO') {
+            $dialog.find('#current-status').html('Trạng thái hiện tại: <strong>Soạn Thảo</strong>. Hãy chọn <strong>Hiệu Lực</strong> để bắt đầu quy trình.');
+        }
+        else if (currentStatusIndex >= 0) {
+            $dialog.find('#trangthai-hsct').val(currentStatus);
+            $dialog.find('#current-status').html('Trạng thái hiện tại: <strong>' + statusLabels[currentStatus] + '</strong>. Có thể chuyển tiến hoặc lùi theo yêu cầu.');
+        }
+        else {
+            $dialog.find('#current-status').html('Không đọc được trạng thái hiện tại. Vui lòng tải lại trang và thử lại.');
+        }
+
+        $dialog.dialog({
+            modal: true,
+            resizable: false,
+            width: 430,
+
+            close: function () { $(this).dialog('destroy').remove(); },
+            buttons: [
+                {
+                    id: 'btn-save-' + name,
+                    text: 'Cập nhật',
+                    click: function () {
+                        var trangthai = $dialog.find('#trangthai-hsct').val();
+                        var selectedStatusIndex = statusOrder.indexOf(trangthai);
+                        if (currentStatusIndex >= 0 && selectedStatusIndex >= 0 && selectedStatusIndex < currentStatusIndex) {
+                            if (!confirm('Bạn đang chuyển hồ sơ từ "' + statusLabels[currentStatus] + '" về "' + statusLabels[trangthai] + '". Dữ liệu logistics hiện có sẽ được giữ lại. Bạn có muốn tiếp tục?')) {
+                                return;
+                            }
+                        }
+
+                        $dialog.find('#wait').show();
+                        $('#btn-save-' + name).button('disable');
+                        $('#btn-close-' + name).button('disable');
+
+                        $.ajax({
+                            url: 'Views/hosochungtu/Controller_HoSoChungTu.ashx?action=thaydoitrangthai',
+                            type: 'POST',
+                            data: { id: id, trangthai: trangthai },
+                            success: function (result) {
+                                var $xmlObject = $(result);
+                                var ok = $xmlObject.find('type').text() === '1';
+                                var msg = $xmlObject.find('message').text() || result;
+                                $dialog.find('#dialog-caution').html(msg);
+
+                                if (ok) {
+                                    $grid[0].triggerToolbar();
+                                    if ($('#grid_solanxuat').length) {
+                                        $('#grid_solanxuat')[0].triggerToolbar();
+                                    }
+                                    if ($('#grid_ds_po').length) {
+                                        $('#grid_ds_po').trigger('reloadGrid');
+                                    }
+                                }
+                            },
+                            error: function (xhr) {
+                                $dialog.find('#dialog-caution').html('<div style="color:red">Không thể thay đổi trạng thái: ' + (xhr.responseText || xhr.statusText) + '</div>');
+                            },
+                            complete: function () {
+                                $dialog.find('#wait').hide();
+                                $('#btn-save-' + name).button('enable');
+                                $('#btn-close-' + name).button('enable');
+                            }
+                        });
+                    }
+                },
+                {
+                    id: 'btn-close-' + name,
+                    text: 'Thoát',
+                    click: function () { $dialog.dialog('close'); }
+                }
+            ]
+        });
+    }
     function funcKetThuchosochungtu() {
         let id = $("#grid_ds_hosochungtu").jqGrid('getGridParam', 'selrow');
         if (id == null) {
@@ -692,6 +841,7 @@
 
         return `<span style="color:red;font-weight:bold">Chưa gửi mail</span>`;
     }
+
     function resetGrid_hosochungtu($grid) {
         var o = $grid.parent().parent().parent().parent().parent();
         $grid.jqGrid('setGridWidth', o.width(), true);
@@ -709,6 +859,7 @@
     BtnPrint="printhosochungtu"
     FuncActive="funcHieuLuchosochungtu"
     FuncKetThuc="funcKetThuchosochungtu"
+    FuncChangeStatus="funcThayDoiTrangThaiHoSoChungTu"
     OndblClickRow="
         function(rowid) { 
             $(`#edit_grid_ds_hosochungtu`).click();     
@@ -776,7 +927,7 @@
         , index: 'kh.md_doitackinhdoanh_id'
         , label: 'Mã số khách'
         , width: 100
-        , editable: true
+        , editable: false
         , edittype: 'text'
         , hidden: false
         , align:'center'
@@ -789,7 +940,7 @@
         , name: 'sochungtu'
         , index: 'dh2.sochungtu'
         , label: 'Số PO'
-        , editable: true
+        , editable: false
         , width: 100
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -799,7 +950,7 @@
         , name: 'customer_order_no'
         , index: 'dh2.customer_order_no'
         , label: 'Số order no'
-        , editable: true
+        , editable: false
         , width: 100
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -809,7 +960,7 @@
         , name: 'cont20'
         , index: 'dh.cont20'
         , label: 'Cont 20'
-        , editable: true
+        , editable: false
         , width: 50
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -820,7 +971,7 @@
         , name: 'cont40'
         , index: 'dh.cont40'
         , label: '40DC'
-        , editable: true
+        , editable: false
         , width: 50
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -831,7 +982,7 @@
         , name: 'cont40HC'
         , index: 'dh.cont40hc'
         , label: '40HC'
-        , editable: true
+        , editable: false
         , width: 50
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -842,7 +993,7 @@
         , name: 'cont45'
         , index: 'dh.cont45'
         , label: '45'
-        , editable: true
+        , editable: false
         , width: 50
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -853,7 +1004,7 @@
         , name: 'contLCL'
         , index: 'dh.contLCL'
         , label: 'LCL'
-        , editable: true
+        , editable: false
         , width: 50
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -863,7 +1014,7 @@
         , name: 'dongghep'
         , index: 'dh.dongghep'
         , label: 'Đóng ghép ĐH'
-        , editable: true
+        , editable: false
         , width: 50
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -872,11 +1023,11 @@
     },
     {
         name: 'mota'
-        , label: 'Mô tả'
+        , label: 'Ghi chú bán hàng'
         , index: 'dh.mota'
         , fixed:true
-        , width: 100
-        , editable:true
+        , width: 120
+        , editable:false
         , edittype: 'textarea'
     },
     {
@@ -916,18 +1067,24 @@
         , align:'center'
     },
     {
-        name: 'ngayBHXN'
+    name: 'ngayBHXN'
         , label: 'Ngày bán hàng XNXH'
         , index: 'dh.ngayBHXN'
         , editable: true
         , fixed: true 
         , width: 100
         , edittype: 'text'
-        , editoptions: {  dataInit : function (elem) { $(elem).datepicker({ changeMonth: true, changeYear: true, dateFormat: 'dd/mm/yy', altFormat: 'dd/mm/yy'  }); }, defaultValue: function(){ var currentTime = new Date(); var month = parseInt(currentTime.getMonth() + 1);     month = month &lt;= 9 ? '0' + month : month; var day = currentTime.getDate(); day = day &lt;= 9 ? '0'+ day : day; var year = currentTime.getFullYear(); return day + '/' + month + '/' + year; } }
+        , editoptions: {
+            dataInit: function (elem) {
+                $(elem).datepicker({ changeMonth: true, changeYear: true, dateFormat: 'dd/mm/yy' });
+            }
+        }
         , search: true
         , stype: 'text'
         , align:'center'
     },
+      
+   
     {
         name: 'ngayXuong'
         , label: 'Ngày xưởng cung cấp chi tiết'
@@ -958,7 +1115,7 @@
         name: 'ngaypass'
         , label: 'Ngày pass kiểm hóa'
         , index: 'dh2.ngaypass'
-        , editable: true
+        , editable: false
         , fixed: true 
         , width: 100
         , edittype: 'text'
@@ -972,7 +1129,7 @@
         , name: 'shipmenttime'
         , index: 'dh2.shipmenttime'
         , label: 'Shipment time'
-        , editable: true
+        , editable: false
         , width: 100
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -993,7 +1150,7 @@
         name: 'ngaydieuchinh'
         , label: 'Ngày điều chỉnh'
         , index: 'dh.ngaydieuchinh'
-        , editable: true
+        , editable: false
         , fixed: true 
         , width: 100
         , edittype: 'text'
@@ -1006,7 +1163,7 @@
         name: 'ngaychuyenhoso'
         , label: 'Ngày chuyển hồ sơ'
         , index: 'dh.ngaychuyenhoso'
-        , editable: true
+        , editable: false
         , fixed: true 
         , width: 100
         , edittype: 'text'
@@ -1020,7 +1177,7 @@
         , name: 'nguoilap'
         , index: 'dh2.nguoilap'
         , label: 'NV bán hàng'
-        , editable: true
+        , editable: false
         , width: 100
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -1030,7 +1187,7 @@
         , name: 'nhanvienCT'
         , index: 'dh2.nhanvienCT'
         , label: 'NV chứng từ'
-        , editable: true
+        , editable: false
         , width: 100
         , edittype: 'select'
         , editoptions: { value: nvcts_hosochungtu }
@@ -1040,7 +1197,7 @@
         , name: 'Forwarder'
         , index: 'spd.Forwarder'
         , label: 'Forwarder'
-        , editable: true
+        , editable: false
         , width: 100
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -1063,7 +1220,7 @@
         , name: 'POD'
         , index: 'spd.POD'
         , label: 'Port of discharge'
-        , editable: true
+        , editable: false
         , width: 100
         , edittype: 'text'
         , editoptions: { disabled: true }
@@ -1083,10 +1240,10 @@
     },
     {
         name: 'ghichusau'
-        , label: 'Ghi chú sau'
+        , label: 'Ghi chú của chứng từ'
         , index: 'dh.ghichusau'
         , fixed:true
-        , width: 100
+        , width: 120
         , editable:true
         , edittype: 'textarea'
     },
@@ -1501,6 +1658,7 @@ DelFormOptions="
 
                 <div style="margin-top:8px;">
                     Anh có chắc muốn gửi mail cho <b>Nhà Cung Ứng</b> theo các dòng đã chọn không?
+                    Email của <b>nhân viên Bán hàng</b> liên quan sẽ được thêm vào CC.
                 </div>
             </div>
         `;
@@ -1605,6 +1763,7 @@ DelFormOptions="
                             ids: hsctIds.join(','),
                             nvbhs: '',
                             nccs: ncc,
+                            cc_banhang: '1',
                             tt: utf8ToBase64(rs1),
                             tt_base64: '1'
                         },
@@ -1647,18 +1806,6 @@ DelFormOptions="
             return;
         }
 
-        // Nút cập nhật ngày BHXN
-        if ($('#capnhatnbhxn_grid_ds_hosochungtu').length <= 0) {
-            $gridHSCT.jqGrid('navButtonAdd', '#grid_ds_hosochungtu-pager',
-                {
-                    id: 'capnhatnbhxn_grid_ds_hosochungtu',
-                    caption: '',
-                    buttonicon: 'ui-icon-lightbulb',
-                    title: 'Cập nhật ngày bán hàng xác nhận xuất hàng',
-                    onClickButton: funcCapNhatNBHXNhosochungtu
-                });
-        }
-
         // Nút gửi mail Nhà Cung Ứng
         if ($('#mailncc_grid_ds_hosochungtu').length <= 0) {
             $gridHSCT.jqGrid('navButtonAdd', '#grid_ds_hosochungtu-pager',
@@ -1678,4 +1825,8 @@ DelFormOptions="
         }
     });
 </script>
+
+
+
+
 

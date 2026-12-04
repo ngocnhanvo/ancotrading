@@ -36,6 +36,9 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
             case "ketthuc":
                 this.ketthuc(context);
                 break;
+            case "thaydoitrangthai":
+                this.thayDoiTrangThai(context);
+                break;
             case "ngayBHXN":
                 this.ngayBHXN(context);
                 break;
@@ -180,6 +183,114 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
         else
             jqGridHelper.Utils.writeResult(1, "Kết thúc thành công");
     }
+
+    private int thuTuTrangThaiHoSo(string trangthai)
+    {
+        if (trangthai == Helper.SOANTHAO) return 0;
+        if (trangthai == Helper.HIEULUC) return 1;
+        if (trangthai == Helper.DAGUIBC) return 2;
+        if (trangthai == Helper.DACOLT) return 3;
+        if (trangthai == Helper.DAKEOC) return 4;
+        if (trangthai == Helper.KETTHUC) return 5;
+        return -1;
+    }
+    private string tenTrangThaiHoSo(string trangthai)
+    {
+        if (trangthai == Helper.HIEULUC) return "Hiệu Lực";
+        if (trangthai == Helper.DAGUIBC) return "Đã Gửi Book Container";
+        if (trangthai == Helper.DACOLT) return "Có lịch tàu";
+        if (trangthai == Helper.DAKEOC) return "Đã kéo cont/ Xuất hàng";
+        if (trangthai == Helper.KETTHUC) return "Kết Thúc";
+        return trangthai;
+    }
+
+    public void thayDoiTrangThai(HttpContext context)
+    {
+        string msg = "";
+        string id = (context.Request.Form["id"] ?? "").removeAllSpaceOrTrimText(true);
+        string trangthaiMoi = (context.Request.Form["trangthai"] ?? "").removeAllSpaceOrTrimText(true);
+
+        try
+        {
+            if (new string[] { Helper.HIEULUC, Helper.DAGUIBC, Helper.DACOLT, Helper.DAKEOC, Helper.KETTHUC }.Contains(trangthaiMoi) == false)
+            {
+                msg = "Trạng thái được chọn không hợp lệ.";
+                goto EndEventHandler;
+            }
+
+            var hsct = db.c_donhangchungtus.Where(s => s.c_donhangchungtu_id == id).FirstOrDefault();
+            if (hsct == null)
+            {
+                msg = @"Không tìm thấy dòng ""Hồ sơ"" đã chọn";
+                goto EndEventHandler;
+            }
+
+            if (!string.IsNullOrWhiteSpace(hsct.dongghep))
+            {
+                msg = $@"Hồ sơ thuộc đơn hàng được ghép, vui lòng thay đổi trạng thái hồ sơ có đơn hàng ưu tiên ""{hsct.dongghep}"".";
+                goto EndEventHandler;
+            }
+
+
+            if (hsct.trangthai == trangthaiMoi)
+            {
+                msg = $@"Hồ sơ đang ở trạng thái ""{tenTrangThaiHoSo(trangthaiMoi)}"".";
+                goto EndEventHandler;
+            }
+            int thuTuHienTai = thuTuTrangThaiHoSo(hsct.trangthai);
+            int thuTuMoi = thuTuTrangThaiHoSo(trangthaiMoi);
+            bool chuyenNguoc = thuTuHienTai >= 0 && thuTuMoi >= 0 && thuTuMoi < thuTuHienTai;
+
+            if (hsct.trangthai == Helper.SOANTHAO && trangthaiMoi != Helper.HIEULUC)
+            {
+                msg = "Cần chuyển hồ sơ sang Hiệu Lực trước khi chuyển sang trạng thái vận chuyển.";
+                goto EndEventHandler;
+            }
+
+            if (!chuyenNguoc && trangthaiMoi == Helper.DAGUIBC && !hsct.ngayBookCont.HasValue)
+            {
+                msg = "Cần có ngày book container trước khi chuyển sang trạng thái Đã Gửi Book Container.";
+                goto EndEventHandler;
+            }
+
+            if (!chuyenNguoc && trangthaiMoi == Helper.DACOLT && (string.IsNullOrWhiteSpace(hsct.bookingNo) || !hsct.ngayBookCont.HasValue))
+            {
+                msg = "Cần có ngày book container và Booking No trước khi chuyển sang trạng thái Có lịch tàu.";
+                goto EndEventHandler;
+            }
+
+            if (!chuyenNguoc && trangthaiMoi == Helper.DAKEOC && (!hsct.ngayBookCont.HasValue || string.IsNullOrWhiteSpace(hsct.bookingNo) || !hsct.ngayKeoCont.HasValue))
+            {
+                msg = "Cần có ngày book container, Booking No và ngày kéo cont/xuất hàng trước khi chuyển trạng thái này.";
+                goto EndEventHandler;
+            }
+
+            var donhang = db.c_donhangs.Where(s => s.c_donhang_id == hsct.c_donhang_id).FirstOrDefault();
+            if (donhang == null)
+            {
+                msg = "Hồ sơ chứa đơn hàng không tồn tại trong hệ thống.";
+                goto EndEventHandler;
+            }
+
+            hsct.trangthai = trangthaiMoi;
+            hsct.ngaycapnhat = DateTime.Now;
+            hsct.nguoicapnhat = UserUtils.getUser(context);
+            donhang.trangthaict = Helper.DAHIEULUC;
+            tudong_CapNhatTrangThaiChoCacHoSoGhep(db, hsct, donhang);
+            db.SubmitChanges();
+        }
+        catch (Exception ex)
+        {
+            msg = ex.Message;
+        }
+
+        EndEventHandler:;
+
+        if (msg.Length > 0)
+            jqGridHelper.Utils.writeResult(0, msg);
+        else
+            jqGridHelper.Utils.writeResult(1, $@"Đã thay đổi trạng thái thành ""{tenTrangThaiHoSo(trangthaiMoi)}"".");
+    }
     public void sendMail(HttpContext context)
     {
         string msg = "";
@@ -201,6 +312,10 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
             .Split(',')
             .Where(s => !string.IsNullOrEmpty(s))
             .ToList();
+
+        // Dùng cho nút "Gửi mail cho Nhà Cung Ứng" trên jqGrid.
+        // Nhà cung ứng nhận ở To, nhân viên Bán hàng của các P/O liên quan nhận ở CC.
+        bool ccBanHang = (context.Request.Form["cc_banhang"] ?? "") == "1";
 
         string tt = context.Request.Form["tt"] ?? "";
         string ttBase64 = context.Request.Form["tt_base64"] ?? "";
@@ -252,6 +367,7 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
             }
 
             var arrDHs = new List<string>();
+            var maNhanVienBanHang = new List<string>();
 
             foreach (var hsct in hscts)
             {
@@ -262,7 +378,29 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
                 if (dh != null)
                 {
                     arrDHs.Add(dh.sochungtu);
+
+                    if (ccBanHang && !string.IsNullOrWhiteSpace(dh.nguoilap))
+                    {
+                        maNhanVienBanHang.Add(dh.nguoilap.Trim());
+                    }
                 }
+            }
+
+            var emailsBanHang = new List<string>();
+            if (ccBanHang && maNhanVienBanHang.Count > 0)
+            {
+                // LINQ-to-SQL không hỗ trợ String.IsNullOrEmpty trong truy vấn SQL.
+                // Lấy email trước, sau đó lọc/chuẩn hóa trong bộ nhớ.
+                var emailBanHangRaw = db.nhanviens
+                    .Where(s => maNhanVienBanHang.Contains(s.manv))
+                    .Select(s => s.email)
+                    .ToList();
+
+                emailsBanHang = emailBanHangRaw
+                    .Where(s => !string.IsNullOrWhiteSpace(s))
+                    .Select(s => s.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
             }
 
             string manv = UserUtils.getUser(context);
@@ -358,10 +496,17 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
                 goto EndEventHandler;
             }
 
+            // Giữ người gửi trong CC như luồng cũ và thêm Bán hàng khi gửi theo NCC.
+            var ccEmails = new List<string> { nv.email };
+            ccEmails.AddRange(emailsBanHang);
+            string cc = string.Join(",", ccEmails
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Distinct(StringComparer.OrdinalIgnoreCase));
+
             mail.Send(
                 nv.email,
                 toEmails,
-                nv.email,
+                cc,
                 "",
                 title,
                 body,
@@ -477,106 +622,36 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
     public void ngayBHXN(HttpContext context)
     {
         string msg = "";
-        string id = context.Request.Form["id"];
+        string id = (context.Request.Form["id"] ?? "").removeAllSpaceOrTrimText(true);
+        string ngayBHXN = (context.Request.Form["ngayBHXN"] ?? "").removeAllSpaceOrTrimText(true);
+
         try
         {
-            var hsct = db.c_donhangchungtus.Where(s => s.c_donhangchungtu_id == id).FirstOrDefault();
+            var hsct = db.c_donhangchungtus.FirstOrDefault(s => s.c_donhangchungtu_id == id);
             if (hsct == null)
             {
-                msg = $@"Không tìm thấy dòng ""Hồ sơ"" đã chọn";
+                msg = "Không tìm thấy dòng Hồ sơ đã chọn.";
                 goto EndEventHandler;
             }
 
-            if (!string.IsNullOrWhiteSpace(hsct.dongghep))
-            {
-                msg = $@"Hồ sơ này thuộc đơn hàng được ghép. Bạn Hãy điều chỉnh hồ sơ của đơn hàng ưu tiên ""{hsct.dongghep}""";
-                goto EndEventHandler;
-            }
-
-            var dh = db.c_donhangs.Where(s => s.c_donhang_id == hsct.c_donhang_id).FirstOrDefault();
-            if (dh == null)
-            {
-                msg = $@"Không tìm thấy đơn hàng gốc đang liên kết với hồ sơ";
-                goto EndEventHandler;
-            }
-
-            var nvbh = db.nhanviens.Where(s => s.manv == dh.nguoilap).FirstOrDefault();
-            if (nvbh == null)
-            {
-                msg = $@"Không tìm thấy nhân viên bán hàng ""{dh.nguoilap}"" trong danh sách nhân viên";
-                goto EndEventHandler;
-            }
-
-            var ngayBHXN = context.Request.Form["ngayBHXN"].removeAllSpaceOrTrimText(true).ToNullableDate();
-            if (ngayBHXN == null)
-            {
-                msg = $@"Ngày đã chọn không đúng định dạng (dd/MM/yyyy) hoặc đang bị bỏ trống";
-                goto EndEventHandler;
-            }
-
-            hsct.ngayBHXN = ngayBHXN;
-            dh.ngayBHXN = ngayBHXN;
-            var arrDHCLs = new List<string>();
-            var hsct2s = db.c_donhangchungtus.Where(s => s.dongghep == dh.sochungtu).OrderBy(s => s.dongghep).ToList();
-            foreach (var hsct2 in hsct2s)
-            {
-                var dh2 = db.c_donhangs.Where(s => s.c_donhang_id == hsct2.c_donhang_id).FirstOrDefault();
-                if (dh2 != null)
-                {
-                    dh2.ngayBHXN = ngayBHXN;
-                    arrDHCLs.Add(dh2.sochungtu);
-                }
-            }
+            // Chỉ lưu trên chính Hồ sơ chứng từ đang chọn. Không lấy hoặc đồng bộ dữ liệu
+            // với P/O, Danh sách đặt hàng, Kế hoạch xuất hàng hay các dòng đóng ghép.
+            hsct.ngayBHXN = ngayBHXN.ToNullableDate();
             hsct.ngaycapnhat = DateTime.Now;
             hsct.nguoicapnhat = UserUtils.getUser(context);
             db.SubmitChanges();
-
-            try
-            {
-                string manv = UserUtils.getUser(context);
-                var nv = db.nhanviens.FirstOrDefault(p => p.manv.Equals(manv));
-                var smtp = db.md_smtps.Where(p => p.macdinh.Equals(true)).FirstOrDefault();
-                if (!string.IsNullOrWhiteSpace(nv.smtp))
-                {
-                    smtp = db.md_smtps.Where(s => s.md_smtp_id == nv.smtp).FirstOrDefault();
-                }
-                var mail = new GoogleMail();
-                mail.Email = nv.email;
-                mail.Password = nv.email_pass;
-                mail.Smtp = smtp.smtpserver;
-                mail.Port = smtp.port.Value;
-                mail.Ssl = smtp.use_ssl.GetValueOrDefault(false);
-                string title = $@"Cập nhật ngày NHXNXH cho đơn hàng ""{dh.sochungtu}""", body = $@"Đơn hàng ưu tiên: ""{dh.sochungtu}""";
-                body += $"<br><br>Đơn hàng còn lại: {string.Join(", ", arrDHCLs)}";
-                body += $"<br><br>Ngày BHXNXH: {ngayBHXN.Value.ToString(Extension.fmtDate)}";
-                var attachments = new List<System.Net.Mail.Attachment>();
-
-                mail.Send(
-                    nv.email
-                    , nvbh.email
-                    , nv.email
-                    , ""
-                    , title
-                    , body
-                    , attachments
-                );
-            }
-            catch (Exception ex)
-            {
-                msg = ex.ToString();
-            }
         }
         catch (Exception ex)
         {
             msg = ex.Message;
         }
 
-        EndEventHandler:;
+    EndEventHandler:;
 
         if (msg.Length > 0)
             jqGridHelper.Utils.writeResult(0, msg);
         else
-            jqGridHelper.Utils.writeResult(1, "Cập nhật ngày bán hàng xác nhận xuất hàng thành công");
+            jqGridHelper.Utils.writeResult(1, "Đã cập nhật Ngày bán hàng XNXH.");
     }
 
     public void edit(HttpContext context)
@@ -584,6 +659,7 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
         string msg = "";
         string id = context.Request.Form["id"];
         string ngaydieuchinh = context.Request.Form["ngaydieuchinh"].removeAllSpaceOrTrimText(true);
+        string ngayBHXN = (context.Request.Form["ngayBHXN"] ?? "").removeAllSpaceOrTrimText(true);
         string ngaypass = context.Request.Form["ngaypass"].removeAllSpaceOrTrimText(true);
         string ngaychuyenhoso = context.Request.Form["ngaychuyenhoso"].removeAllSpaceOrTrimText(true);
         string nhanvienCT = context.Request.Form["nhanvienCT"].removeAllSpaceOrTrimText(true);
@@ -593,7 +669,6 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
         string ngayETA = context.Request.Form["ngayETA"].removeAllSpaceOrTrimText(true);
         string ngayXuong = context.Request.Form["ngayXuong"].removeAllSpaceOrTrimText(true);
         string ngayCutOff = context.Request.Form["ngayCutOff"].removeAllSpaceOrTrimText(true);
-        string ngayBHXN = context.Request.Form["ngayBHXN"].removeAllSpaceOrTrimText(true);
         string mota = context.Request.Form["mota"].removeAllSpaceOrTrimText(true);
         string trangthai = context.Request.Form["trangthai"].removeAllSpaceOrTrimText(true);
         string trangthai2 = context.Request.Form["trangthai2"].removeAllSpaceOrTrimText(true);
@@ -691,34 +766,15 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
             }
             hsct.ngayKeoCont = date_ngayKeoCont;
             hsct.trangthai2 = trangthai2;
+            // Lưu trực tiếp ngày người dùng chọn trong popup của Hồ sơ chứng từ.
+            // Không cập nhật hoặc lấy lại dữ liệu từ P/O, DSDH, KH/Xuất hàng hay dòng đóng ghép.
+            hsct.ngayBHXN = ngayBHXN.ToNullableDate();
             hsct.ngaydieuchinh = ngaydieuchinh.ToNullableDate();
             hsct.ngaypass = ngaypass.ToNullableDate();
             hsct.ngaychuyenhoso = ngaychuyenhoso.ToNullableDate();
             hsct.nhanvienCT = nhanvienCT;
-            //hsct.ngayETA = ngayETA.ToNullableDate();
-            //hsct.ngayETD = ngayETD.ToNullableDate();
-            //hsct.ngayBHXN = ngayBHXN.ToNullableDate();
-            //if (hsct.ngayETD != null & hsct.ngayBHXN == null)
-            //    hsct.ngayBHXN = hsct.ngayETD.Value.AddDays(-7);
             hsct.ngayETA = ngayETA.ToNullableDate();
             hsct.ngayETD = ngayETD.ToNullableDate();
-
-            DateTime? dateNgayBHXN = ngayBHXN.ToNullableDate();
-
-            hsct.ngayBHXN = dateNgayBHXN;
-
-            if (hsct.ngayETD != null && hsct.ngayBHXN == null)
-            {
-                hsct.ngayBHXN = hsct.ngayETD.Value.AddDays(-7);
-            }
-
-            // Cập nhật ngược về PO gốc để grid_ds_po load lên đúng
-            if (donhang != null)
-            {
-                donhang.ngayBHXN = hsct.ngayBHXN;
-                donhang.ngaycapnhat = DateTime.Now;
-                donhang.nguoicapnhat = UserUtils.getUser(context);
-            }
 
 
 
@@ -766,12 +822,6 @@ public class Controller_HoSoChungTu : IHttpHandler, IDisposable
                 hsctk.nhanvienCT = hsct.nhanvienCT;
                 hsctk.ngayETA = hsct.ngayETA;
                 hsctk.ngayETD = hsct.ngayETD;
-                hsctk.ngayBHXN = hsct.ngayBHXN;
-
-                donhangk.ngayBHXN = hsct.ngayBHXN;
-                donhangk.ngaycapnhat = DateTime.Now;
-                donhangk.nguoicapnhat = UserUtils.getUser(context);
-
                 hsctk.ngayCutOff = hsct.ngayCutOff;
                 hsctk.ngayXuong = hsct.ngayXuong;
                 hsctk.mota = hsct.mota;
@@ -1309,7 +1359,7 @@ foreach (var donHangIdCanXoa in donHangIdsCanXoa)
                 , dh.ngayCutOff
                 , dh2.ngaypass
                 , dh2.shipmenttime
-                , DATEADD(day, -7, dh2.shipmenttime) as hangiaohang_po
+                , ISNULL(dh.ngaydieuchinh, DATEADD(day, -7, dh2.shipmenttime)) as hangiaohang_po
                 , dh.ngaydieuchinh
                 , dh.ngaychuyenhoso
                 , dh2.nguoilap

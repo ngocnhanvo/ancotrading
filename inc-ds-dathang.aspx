@@ -461,13 +461,58 @@
 </script>
 
 <script>
+    function getTrangThaiDanhSachDatHang(grid, rowid) {
+        // Cột trạng thái được formatter thành ảnh iconcollection/HIEULUC.png.
+        // Lấy tên icon để so sánh đúng với mã trạng thái trong cơ sở dữ liệu.
+        var statusValue = grid.jqGrid('getCell', rowid, 'md_trangthai_id') || '';
+        var iconMatch = String(statusValue).match(/\/([^\/?]+)\.png(?:[\?\"'])?/i);
+        if (iconMatch && iconMatch[1]) {
+            statusValue = iconMatch[1];
+        }
+        return $.trim(String(statusValue).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, '')).toUpperCase();
+    }
+
     function dupEditDanhSachDatHang(rowid) {
-        
         <% if (DaoRules.GetRuleEdit(Context))
     { %>
-        $(this).jqGrid('editGridRow', rowid, {
+        var grid = $(this);
+        grid.jqGrid('editGridRow', rowid, {
+            width: 500,
             beforeShowForm: function (formid) {
                 formid.closest('div.ui-jqdialog').dialogCenter();
+
+                // Popup double-click có cấu hình riêng, không dùng EditFormOptions bên dưới.
+                // Luôn hiển thị ngày điều chỉnh để người dùng nhìn thấy; chỉ DSDH Hiệu Lực mới được sửa.
+                var isEffective = getTrangThaiDanhSachDatHang(grid, rowid) === 'HIEULUC';
+                var adjustmentRow = formid.find('#tr_ngayxonghang_dieuchinh');
+                var adjustmentInput;
+
+                // Một số phiên bản jqGrid không sinh dòng form khi mở popup tùy chỉnh.
+                // Tạo dự phòng để trường không thể bị thiếu trong popup double-click.
+                if (!adjustmentRow.length) {
+                    adjustmentRow = $('<tr id="tr_ngayxonghang_dieuchinh" class="FormData"></tr>');
+                    adjustmentRow.append('<td class="CaptionTD">Ngày xong hàng điều chỉnh</td>');
+
+                    var dataCell = $('<td class="DataTD"></td>');
+                    adjustmentInput = $('<input type="text" id="ngayxonghang_dieuchinh" name="ngayxonghang_dieuchinh" class="FormElement ui-widget-content ui-corner-all" />')
+                        .val(grid.jqGrid('getCell', rowid, 'ngayxonghang_dieuchinh') || '');
+                    adjustmentInput.datepicker({ changeMonth: true, changeYear: true, dateFormat: 'dd/mm/yy' });
+                    dataCell.append(adjustmentInput);
+                    adjustmentRow.append(dataCell);
+                    formid.find('#TblGrid_grid_ds_dathang').append(adjustmentRow);
+                }
+
+                adjustmentRow.show();
+                adjustmentInput = adjustmentInput || formid.find('#ngayxonghang_dieuchinh');
+                adjustmentRow.find('.CaptionTD').text(isEffective
+                    ? 'Ngày xong hàng điều chỉnh'
+                    : 'Ngày xong hàng điều chỉnh (chỉ sửa khi Hiệu Lực)');
+                adjustmentInput.prop('readonly', !isEffective)
+                    .prop('disabled', !isEffective)
+                    .toggleClass('ui-state-disabled', !isEffective);
+                if (adjustmentInput.hasClass('hasDatepicker')) {
+                    adjustmentInput.datepicker(isEffective ? 'enable' : 'disable');
+                }
             }
             , afterSubmit: function (rs, postdata) {
                 return showMsgDialog(rs);
@@ -638,6 +683,17 @@
                  , formoptions: { colpos: 1, rowpos: 7 }
             },
             {
+                 fixed: true, name: 'ngayxonghang_dieuchinh'
+                 , label: 'Ngày xong hàng điều chỉnh'
+                 , align: 'center'
+                 , index: 'dsdh.ngayxonghang_dieuchinh'
+                 , editable: true
+                 , width: 145
+                 , edittype: 'text'
+                 , editoptions: { dataInit: function (elem) { $(elem).datepicker({ changeMonth: true, changeYear: true, dateFormat: 'dd/mm/yy' }); } }
+                 , formoptions: { colpos: 1, rowpos: 18 }
+            },
+            {
                  fixed: true, name: 'md_doitackinhdoanh_id'
                  , label: 'NCU'
                  , index: 'dtkd.ma_dtkd'
@@ -737,6 +793,54 @@
 				, editrules: { edithidden:true }
             },
             {
+                fixed: true, name: 'kiem_final'
+                , label: 'Kiểm final'
+                , index: 'dsdh.kiem_final'
+                , width: 90
+                , editable: true
+                , edittype: 'checkbox'
+                , align: 'center'
+                , editoptions: { value: 'True:False', defaultValue: 'False' }
+                , formatter: 'checkbox'
+                , formoptions: { colpos: 1, rowpos: 11 }
+            },
+            {
+                fixed: true, name: 'gui_report_khachhang'
+                , label: 'Gửi Report khách hàng'
+                , index: 'dsdh.gui_report_khachhang'
+                , width: 150
+                , editable: true
+                , edittype: 'checkbox'
+                , align: 'center'
+                , editoptions: { value: 'True:False', defaultValue: 'False' }
+                , formatter: 'checkbox'
+                , formoptions: { colpos: 1, rowpos: 12 }
+            },
+            {
+                fixed: true, name: 'phuntrung_dacbiet'
+                , label: 'Phun trùng đặc biệt'
+                , index: 'dsdh.phuntrung_dacbiet'
+                , width: 130
+                , editable: true
+                , edittype: 'checkbox'
+                , align: 'center'
+                , editoptions: { value: 'True:False', defaultValue: 'False' }
+                , formatter: 'checkbox'
+                , formoptions: { colpos: 1, rowpos: 13 }
+            },
+            {
+                fixed: true, name: 'khong_phuntrung'
+                , label: 'Không phun trùng'
+                , index: 'dsdh.khong_phuntrung'
+                , width: 120
+                , editable: true
+                , edittype: 'checkbox'
+                , align: 'center'
+                , editoptions: { value: 'True:False', defaultValue: 'False' }
+                , formatter: 'checkbox'
+                , formoptions: { colpos: 1, rowpos: 14 }
+            },
+            {
                 fixed: true, name: 'ngaytao'
                 , label: 'Ngày tạo'
                 , index: 'dsdh.ngaytao'
@@ -808,7 +912,21 @@
         EditFormOptions="
                 width:350 ,
                 beforeShowForm: function (formid) {
-                    formid.closest('div.ui-jqdialog').dialogCenter(); 
+                    formid.closest('div.ui-jqdialog').dialogCenter();
+                    var selectedId = $('#grid_ds_dathang').jqGrid('getGridParam', 'selrow');
+                    var isEffective = selectedId && getTrangThaiDanhSachDatHang($('#grid_ds_dathang'), selectedId) === 'HIEULUC';
+                    var adjustmentRow = formid.find('#tr_ngayxonghang_dieuchinh');
+                    adjustmentRow.show();
+                    adjustmentRow.find('.CaptionTD').text(isEffective
+                        ? 'Ngày xong hàng điều chỉnh'
+                        : 'Ngày xong hàng điều chỉnh (chỉ sửa khi Hiệu Lực)');
+                    var adjustmentInput = formid.find('#ngayxonghang_dieuchinh');
+                    adjustmentInput.prop('readonly', !isEffective)
+                        .prop('disabled', !isEffective)
+                        .toggleClass('ui-state-disabled', !isEffective);
+                    if (adjustmentInput.hasClass('hasDatepicker')) {
+                        adjustmentInput.datepicker(isEffective ? 'enable' : 'disable');
+                    }
                 }
                 , errorTextFormat:function(data) { 
                     return 'Lỗi: ' + data.responseText 

@@ -216,8 +216,8 @@ public class DanhSachDatHangController : IHttpHandler, IDisposable
             var fields = new Dictionary<string, string>();
 
             fields["access_token_v2"] = "11185~kf3DiJCmLfq9KUbJ8G8Bp-EJdhl5suy9LysdqtfwfQlo485iGNXlD4pXh9X2WdbLBJfopt9exRHc8b8KzFuHq2j4dqCdYBG4XXV-4q3-CFyRCRLPsNDAZGe44xN_37x2ugOHq_v6f8L8Dswhu04K9A";
-            fields["service_id"] = "42631";
-            fields["block_id"] = "42632";
+            fields["service_id"] = "72855"; //42631
+            fields["block_id"] = "72856"; // 42632 
 
             fields["username"] =nv.usernamebase ;
 
@@ -1612,7 +1612,9 @@ public class DanhSachDatHangController : IHttpHandler, IDisposable
                     kehoach.so_po = dsdh.so_po;
                     kehoach.shipmenttime = donhang.shipmenttime;
                     kehoach.ngaygiaohang = dsdh.hangiaohang_po;
-                    kehoach.ngayxonghang = dsdh.hangiaohang_po;
+                    // Ngày xong hàng (D/C) chỉ có giá trị khi người dùng điều chỉnh DSDH.
+                    // Không lấy mặc định từ ngày giao hàng khi vừa tạo đơn đặt hàng.
+                    kehoach.ngayxonghang = null;
                     kehoach.ngayxacnhanbaobi = dsdh.hangiaohang_po.Value.AddDays(-35);
                     kehoach.cont20 = 0;
                     kehoach.cont40 = 0;
@@ -1719,7 +1721,9 @@ public class DanhSachDatHangController : IHttpHandler, IDisposable
                     kehoach.so_po = dsdh.so_po;
                     kehoach.shipmenttime = donhang.shipmenttime;
                     kehoach.ngaygiaohang = dsdh.hangiaohang_po;
-                    kehoach.ngayxonghang = dsdh.hangiaohang_po;
+                    // Ngày xong hàng (D/C) chỉ có giá trị khi người dùng điều chỉnh DSDH.
+                    // Không lấy mặc định từ ngày giao hàng khi vừa tạo đơn đặt hàng.
+                    kehoach.ngayxonghang = null;
                     kehoach.ngayxacnhanbaobi = dsdh.hangiaohang_po.Value.AddDays(-35);
                     kehoach.cont20 = 0;
                     kehoach.cont40 = 0;
@@ -1827,8 +1831,78 @@ public class DanhSachDatHangController : IHttpHandler, IDisposable
             isgui_hdlh = "false";
         }
 
+        bool kiemFinal = String.Equals(context.Request.Form["kiem_final"], "true", StringComparison.OrdinalIgnoreCase);
+        bool guiReportKhachHang = String.Equals(context.Request.Form["gui_report_khachhang"], "true", StringComparison.OrdinalIgnoreCase);
+        bool phunTrungDacBiet = String.Equals(context.Request.Form["phuntrung_dacbiet"], "true", StringComparison.OrdinalIgnoreCase);
+        bool khongPhunTrung = String.Equals(context.Request.Form["khong_phuntrung"], "true", StringComparison.OrdinalIgnoreCase);
+
         c_danhsachdathang m = db.c_danhsachdathangs.Single(p => p.c_danhsachdathang_id == context.Request.Form["id"]);
         var dtkd = db.md_doitackinhdoanhs.Where(s => s.md_doitackinhdoanh_id == m.md_doitackinhdoanh_id).FirstOrDefault();
+        DateTime? ngayXongHangCu = null;
+        DateTime? ngayXongHangDieuChinh = null;
+        bool guiMailDieuChinh = false;
+
+        // DSDH và Kế hoạch xuất hàng dùng chung ngày điều chỉnh, tránh lệch dữ liệu.
+        if (String.Equals(m.md_trangthai_id, "HIEULUC", StringComparison.OrdinalIgnoreCase))
+        {
+            string ngayDieuChinhText = context.Request.Form["ngayxonghang_dieuchinh"];
+            if (String.IsNullOrWhiteSpace(ngayDieuChinhText))
+            {
+                jqGridHelper.Utils.writeResult(0, "Vui lòng nhập Ngày xong hàng điều chỉnh.");
+                return;
+            }
+
+            try
+            {
+                ngayXongHangDieuChinh = DateTime.ParseExact(ngayDieuChinhText, "dd/MM/yyyy", null);
+            }
+            catch
+            {
+                jqGridHelper.Utils.writeResult(0, "Ngày xong hàng điều chỉnh phải có định dạng dd/MM/yyyy.");
+                return;
+            }
+
+            // Một PO có thể có nhiều DSDH cho nhiều nhà cung ứng. Chỉ đồng bộ đúng
+            // dòng kế hoạch của nhà cung ứng đang được chỉnh sửa. Kế hoạch mới lưu
+            // c_danhsachdathang_id bằng số DSDH; hai điều kiện sau hỗ trợ dữ liệu cũ.
+            var keHoachs = db.c_kehoachxuathangs
+                .Where(k => k.md_doitackinhdoanh_id == m.md_doitackinhdoanh_id
+                    && (k.c_danhsachdathang_id == m.sochungtu
+                        || k.c_danhsachdathang_id == m.c_danhsachdathang_id
+                        || k.c_donhang_id == m.c_donhang_id))
+                .ToList();
+            if (keHoachs.Count == 0)
+            {
+                jqGridHelper.Utils.writeResult(0, "Không tìm thấy kế hoạch xuất hàng liên kết với DSDH này.");
+                return;
+            }
+
+            if (dtkd == null || (String.IsNullOrWhiteSpace(dtkd.email) && String.IsNullOrWhiteSpace(dtkd.emailkt)))
+            {
+                jqGridHelper.Utils.writeResult(0, "Nhà cung ứng chưa có email để nhận thông báo điều chỉnh ngày xong hàng.");
+                return;
+            }
+
+            ngayXongHangCu = keHoachs[0].ngayxonghang;
+            m.ngayxonghang_dieuchinh = ngayXongHangDieuChinh;
+            foreach (var keHoach in keHoachs)
+            {
+                keHoach.ngayxonghang = ngayXongHangDieuChinh;
+                keHoach.ngaycapnhat = DateTime.Now;
+                keHoach.nguoicapnhat = UserUtils.getUser(context);
+            }
+
+            // Đồng bộ ngày điều chỉnh vào Hồ sơ chứng từ của cùng đơn hàng.
+            // Cột "NXH của xưởng" trên jqGrid HSCT sẽ ưu tiên ngày này khi hiển thị.
+            foreach (var hoSoChungTu in db.c_donhangchungtus
+                .Where(hsct => hsct.c_donhang_id == m.c_donhang_id))
+            {
+                hoSoChungTu.ngaydieuchinh = ngayXongHangDieuChinh;
+                hoSoChungTu.ngaycapnhat = DateTime.Now;
+                hoSoChungTu.nguoicapnhat = UserUtils.getUser(context);
+            }
+            guiMailDieuChinh = true;
+        }
         if (m.md_trangthai_id.Equals("SOANTHAO"))
         {
             m.ngaylap = DateTime.ParseExact(context.Request.Form["ngaylap"], "dd/MM/yyyy", null);
@@ -1850,29 +1924,126 @@ public class DanhSachDatHangController : IHttpHandler, IDisposable
             //jqGridHelper.Utils.writeResult(0,"Không thể chỉnh sửa khi đặt hàng đã hiệu lực.!");
         }
 
-        //Tạm thời chỉ áp dụng Anco1
-        if (arrGuiDonHangHeThong[0].Contains(dtkd.ma_dtkd))
+        // Cập nhật ngày xong hàng điều chỉnh là một nghiệp vụ riêng, không được
+        // xem là sửa HDLH. Vì vậy không áp dụng điều kiện khóa HDLH ở trường hợp này.
+        if (!guiMailDieuChinh)
         {
-            if (m.trangthai == CHUAGUI | m.trangthai == TUCHOI | string.IsNullOrEmpty(m.trangthai))
+            //Tạm thời chỉ áp dụng Anco1
+            if (arrGuiDonHangHeThong[0].Contains(dtkd.ma_dtkd))
+            {
+                if (m.trangthai == CHUAGUI | m.trangthai == TUCHOI | string.IsNullOrEmpty(m.trangthai))
+                {
+                    m.huongdanlamhang = huongdanlamhang;
+                    m.huongdanlamhangchung = huongdanlamhangchung;
+                }
+                else if (m.huongdanlamhang != huongdanlamhang | m.huongdanlamhangchung != huongdanlamhangchung)
+                {
+                    jqGridHelper.Utils.writeResult(0, "Không thể sửa HDLH khi đã gửi DSDH");
+                    goto EndEventHandler;
+                }
+            }
+            else
             {
                 m.huongdanlamhang = huongdanlamhang;
                 m.huongdanlamhangchung = huongdanlamhangchung;
             }
-            else if (m.huongdanlamhang != huongdanlamhang | m.huongdanlamhangchung != huongdanlamhangchung)
-            {
-                jqGridHelper.Utils.writeResult(0, "Không thể sửa HDLH khi đã gửi DSDH");
-                goto EndEventHandler;
-            }
-        }
-        else
-        {
-            m.huongdanlamhang = huongdanlamhang;
-            m.huongdanlamhangchung = huongdanlamhangchung;
         }
 
         db.SubmitChanges();
 
+        mdbc.ExcuteNonQuery(
+            "UPDATE c_danhsachdathang SET kiem_final = @kiem_final, gui_report_khachhang = @gui_report_khachhang, phuntrung_dacbiet = @phuntrung_dacbiet, khong_phuntrung = @khong_phuntrung WHERE c_danhsachdathang_id = @c_danhsachdathang_id",
+            "@kiem_final", kiemFinal,
+            "@gui_report_khachhang", guiReportKhachHang,
+            "@phuntrung_dacbiet", phunTrungDacBiet,
+            "@khong_phuntrung", khongPhunTrung,
+            "@c_danhsachdathang_id", m.c_danhsachdathang_id);
+
+        if (guiMailDieuChinh)
+        {
+            try
+            {
+                guiMailDieuChinhNgayXongHang(context, m, dtkd, ngayXongHangCu, ngayXongHangDieuChinh.Value);
+                jqGridHelper.Utils.writeResult(1,
+                    "Đã cập nhật Ngày Xong Hàng (D/C) trong kế hoạch xuất hàng, NXH của xưởng trong hồ sơ chứng từ và gửi email cho nhà cung ứng.");
+                return;
+            }
+            catch (Exception ex)
+            {
+                // Dữ liệu đã được lưu; trả về trạng thái thành công để jqGrid tải lại ngày mới,
+                // đồng thời thông báo rõ cho người dùng biết email cần được xử lý lại.
+                jqGridHelper.Utils.writeResult(1,
+                    "Đã cập nhật Ngày Xong Hàng (D/C) trong kế hoạch xuất hàng và NXH của xưởng trong hồ sơ chứng từ, nhưng gửi email cho nhà cung ứng thất bại: " + ex.Message);
+                return;
+            }
+        }
+
         EndEventHandler:;
+    }
+
+    private void guiMailDieuChinhNgayXongHang(
+        HttpContext context,
+        c_danhsachdathang dsdh,
+        md_doitackinhdoanh nhaCungUng,
+        DateTime? ngayCu,
+        DateTime ngayMoi)
+    {
+        string manv = UserUtils.getUser(context);
+        var nhanVien = db.nhanviens.FirstOrDefault(n => n.manv == manv);
+        if (nhanVien == null || String.IsNullOrWhiteSpace(nhanVien.email))
+            throw new Exception("Không tìm thấy email người gửi.");
+
+        var smtp = db.md_smtps.FirstOrDefault(s => s.macdinh.Equals(true));
+        if (!String.IsNullOrWhiteSpace(nhanVien.smtp))
+            smtp = db.md_smtps.FirstOrDefault(s => s.md_smtp_id == nhanVien.smtp);
+        if (smtp == null || String.IsNullOrWhiteSpace(smtp.smtpserver) || !smtp.port.HasValue)
+            throw new Exception("Chưa cấu hình SMTP cho người gửi.");
+
+        var emails = new[] { nhaCungUng.email, nhaCungUng.emailkt }
+            .Where(email => !String.IsNullOrWhiteSpace(email))
+            .Select(email => email.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        string nguoiNhan = String.Join(",", emails);
+        if (String.IsNullOrWhiteSpace(nguoiNhan))
+            throw new Exception("Nhà cung ứng chưa có email nhận thông báo.");
+
+        // CC cho nhân viên chứng từ của PO (nếu PO đã được phân công và có email).
+        string emailNhanVienChungTu = (
+            from donHang in db.c_donhangs
+            join nhanVienChungTu in db.nhanviens on donHang.nhanvienCT equals nhanVienChungTu.manv
+            where donHang.c_donhang_id == dsdh.c_donhang_id
+            select nhanVienChungTu.email
+        ).FirstOrDefault();
+
+        string cc = String.Join(",", new[] { nhanVien.email_cc, emailNhanVienChungTu }
+            .Where(email => !String.IsNullOrWhiteSpace(email))
+            .SelectMany(email => email.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
+            .Select(email => email.Trim())
+            .Where(email => !String.IsNullOrWhiteSpace(email))
+            .Where(email => !emails.Contains(email, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+
+        string soDonHang = String.IsNullOrWhiteSpace(dsdh.so_po) ? dsdh.sochungtu : dsdh.so_po;
+        string tieuDe = String.Format("[{0}] {1} cập nhật ngày điều chỉnh xong hàng", soDonHang, dsdh.sochungtu);
+        string ngayCuText = ngayCu.HasValue ? ngayCu.Value.ToString("dd/MM/yyyy") : "Chưa có";
+        string noiDung = String.Format(
+            "<p>Kính gửi <strong>{0}</strong>,</p>" +
+            "<p>Nhà cung ứng <strong>{0}</strong> điều chỉnh <strong>Ngày Xong hàng điều chỉnh</strong> cho đơn hàng <strong>{1}</strong>.</p>" +
+            "<p>Ngày xong hàng cũ: <strong>{2}</strong><br/>Ngày xong hàng điều chỉnh: <strong>{3}</strong></p>" +
+            "<p>Trân trọng.</p>",
+            HttpUtility.HtmlEncode(nhaCungUng.ten_dtkd),
+            HttpUtility.HtmlEncode(soDonHang),
+            ngayCuText,
+            ngayMoi.ToString("dd/MM/yyyy"));
+
+        var mail = new GoogleMail(
+            nhanVien.email,
+            nhanVien.email_pass,
+            smtp.smtpserver,
+            smtp.port.Value,
+            smtp.use_ssl.GetValueOrDefault(false));
+        mail.Send(nhanVien.email, nguoiNhan, cc, "", tieuDe, noiDung, "");
     }
 
     public void add(HttpContext context)
@@ -1901,7 +2072,11 @@ public class DanhSachDatHangController : IHttpHandler, IDisposable
             nguoitao = UserUtils.getUser(context),
             nguoicapnhat = UserUtils.getUser(context),
             ngaytao = DateTime.Now,
-            ngaycapnhat = DateTime.Now
+            ngaycapnhat = DateTime.Now,
+            kiem_final = String.Equals(context.Request.Form["kiem_final"], "true", StringComparison.OrdinalIgnoreCase),
+            gui_report_khachhang = String.Equals(context.Request.Form["gui_report_khachhang"], "true", StringComparison.OrdinalIgnoreCase),
+            phuntrung_dacbiet = String.Equals(context.Request.Form["phuntrung_dacbiet"], "true", StringComparison.OrdinalIgnoreCase),
+            khong_phuntrung = String.Equals(context.Request.Form["khong_phuntrung"], "true", StringComparison.OrdinalIgnoreCase)
         };
 
         db.c_danhsachdathangs.InsertOnSubmit(mnu);
@@ -2066,12 +2241,12 @@ public class DanhSachDatHangController : IHttpHandler, IDisposable
 
         string strsql = "select *, (case when dcgh_1 is null then dcgh_2 else dcgh_1 end) as madtkd from( " +
                 " select dsdh.c_danhsachdathang_id, dsdh.md_trangthai_id,dsdh.trangthai, dsdh.sochungtu sodsdh,dh.sochungtu as sodh, dh.customer_order_no, dsdh.ngaylap, " +
-                " dsdh.hangiaohang_po, dtkd.ma_dtkd, " +
+                " dsdh.hangiaohang_po, dsdh.ngayxonghang_dieuchinh, dtkd.ma_dtkd, " +
                 " dsdh.nguoi_phutrach, " +
                 " dsdh.nguoi_dathang, " +
                 " (select dtkd_a.ma_dtkd from md_doitackinhdoanh dtkd_a where dtkd_a.md_doitackinhdoanh_id = dsdh.diachigiaohang) as dcgh_1, " +
                 " dsdh.diachigiaohang as dcgh_2, " +
-                " dsdh.huongdanlamhang,dsdh.huongdanlamhangchung, dsdh.discount, dsdh.isgui_hdlh, dsdh.ngaytao, " +
+                " dsdh.huongdanlamhang,dsdh.huongdanlamhangchung, dsdh.discount, dsdh.isgui_hdlh, dsdh.kiem_final, dsdh.gui_report_khachhang, dsdh.phuntrung_dacbiet, dsdh.khong_phuntrung, dsdh.ngaytao, " +
                 " dsdh.nguoitao, dsdh.ngaycapnhat, dsdh.nguoicapnhat, dsdh.mota, dsdh.hoatdong, " +
                 " ROW_NUMBER() OVER (ORDER BY " + sidx + " " + sord + ") as RowNum " +
                 " FROM c_danhsachdathang dsdh, c_donhang dh, md_doitackinhdoanh dtkd " +
@@ -2099,6 +2274,7 @@ public class DanhSachDatHangController : IHttpHandler, IDisposable
             xml += "<cell><![CDATA[" + row["sodh"] + "]]></cell>";
             xml += "<cell><![CDATA[" + row["customer_order_no"] + "]]></cell>";
             xml += "<cell><![CDATA[" + DateTime.Parse(row["hangiaohang_po"].ToString()).ToString("dd/MM/yyyy") + "]]></cell>";
+            xml += "<cell><![CDATA[" + (row["ngayxonghang_dieuchinh"] == DBNull.Value ? "" : DateTime.Parse(row["ngayxonghang_dieuchinh"].ToString()).ToString("dd/MM/yyyy")) + "]]></cell>";
             xml += "<cell><![CDATA[" + row["ma_dtkd"] + "]]></cell>";
             xml += "<cell><![CDATA[" + row["madtkd"] + "]]></cell>";
             xml += "<cell><![CDATA[" + row["discount"] + "]]></cell>";
@@ -2110,6 +2286,10 @@ public class DanhSachDatHangController : IHttpHandler, IDisposable
             xml += "<cell><![CDATA[" + row["huongdanlamhang"] + "]]></cell>";
             xml += "<cell><![CDATA[" + row["huongdanlamhangchung"] + "]]></cell>";
             xml += "<cell><![CDATA[" + row["isgui_hdlh"] + "]]></cell>";
+            xml += "<cell><![CDATA[" + row["kiem_final"] + "]]></cell>";
+            xml += "<cell><![CDATA[" + row["gui_report_khachhang"] + "]]></cell>";
+            xml += "<cell><![CDATA[" + row["phuntrung_dacbiet"] + "]]></cell>";
+            xml += "<cell><![CDATA[" + row["khong_phuntrung"] + "]]></cell>";
             xml += "<cell><![CDATA[" + DateTime.Parse(row["ngaytao"].ToString()).ToString("dd/MM/yyyy") + "]]></cell>";
             xml += "<cell><![CDATA[" + row["nguoitao"] + "]]></cell>";
             xml += "<cell><![CDATA[" + DateTime.Parse(row["ngaycapnhat"].ToString()).ToString("dd/MM/yyyy") + "]]></cell>";

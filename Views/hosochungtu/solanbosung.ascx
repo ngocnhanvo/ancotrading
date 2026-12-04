@@ -8,7 +8,7 @@
     <uc1:jqGrid ID="grid_solanbosung"
         Caption="Lịch sử bổ sung"
         SortName="log.sothutu"
-        SortOrder="DESC"
+        SortOrder="ASC"
         UrlFileAction="Views/hosochungtu/Controller_HoSoChungTu_SoLan.ashx"
         RowNumbers="true"
         ColModel="
@@ -26,7 +26,12 @@
                 index: 'log.sothutu',
                 width: 70,
                 fixed: true,
-                align: 'right'
+                align: 'right',
+                formatter: function (cellvalue) {
+                    var soLan = parseInt(cellvalue, 10);
+                    if (isNaN(soLan)) return '';
+                    return soLan < 10 ? '0' + soLan : String(soLan);
+                }
             },
             {
                 name: 'sochungtu',

@@ -82,6 +82,12 @@ public class PhiDonHangController : IHttpHandler, IDisposable
             )
             .ToList();
 
+        if (phis.Where(s => s.daphanbo == true).Count() > 0)
+        {
+            msg = "Đơn hàng đã phân bổ phí trước đó";
+            goto EndEventHandler;
+        }
+
         decimal tongSoLuong = donghangs.Sum(s => s.soluong.GetValueOrDefault(0));
 
         if (tongSoLuong <= 0)
@@ -112,8 +118,8 @@ public class PhiDonHangController : IHttpHandler, IDisposable
 
         foreach (var donghang in donghangs)
         {
-            donghang.phi = phiCong;
-            donghang.phitru = phiTru;
+            donghang.phi = donghang.phi.GetValueOrDefault(0) + phiCong;
+            donghang.phitru = donghang.phitru.GetValueOrDefault(0) + phiTru;
             donghang.phi_pb = phiCong;
             donghang.phitru_pb = phiTru;
         }

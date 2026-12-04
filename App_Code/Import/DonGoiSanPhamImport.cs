@@ -99,9 +99,9 @@ public class DonGoiSanPhamImport : ImportOriginal
 
     LinqDBDataContext db = new LinqDBDataContext();
 
-    public void Update()
+    public void Update(md_donggoisanpham o)
     {
-        md_donggoisanpham o = db.md_donggoisanphams.FirstOrDefault(p => p.md_donggoi_id.Equals(maDongGoi) && p.md_sanpham_id.Equals(maSanPham));
+        //md_donggoisanpham o = db.md_donggoisanphams.FirstOrDefault(p => p.md_donggoi_id.Equals(maDongGoi) && p.md_sanpham_id.Equals(idSanPham));
         var mnu = new md_donggoisanpham();
         o.CopyPropertiesTo(mnu);
         o.soluong = 1;

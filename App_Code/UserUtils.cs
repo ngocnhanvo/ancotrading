@@ -378,6 +378,13 @@ public static class UserUtils
         dondathang.nguoicapnhat = getUser(context);
         dondathang.hoatdong = true;
         dondathang.isgui_hdlh = false;
+
+        // These workflow flags are NOT NULL in c_danhsachdathang. A PI created
+        // programmatically has no user selection for them yet, so start unchecked.
+        dondathang.kiem_final = false;
+        dondathang.gui_report_khachhang = false;
+        dondathang.phuntrung_dacbiet = false;
+        dondathang.khong_phuntrung = false;
         string mota_diengiai = "";
         foreach (var pdh in db.c_phidonhangs.Where(s => s.c_donhang_id == donhang.c_donhang_id))
         {

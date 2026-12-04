@@ -127,3 +127,16 @@ Then the current code remains responsible for exact syntax/formula details.
 ## 10. Do not hide uncertainty
 
 If only part of a flow has been inspected, say so. Add `Inferred`, `Needs verification`, or a focused TODO rather than inventing missing behavior.
+
+## 11. XML jqGrid column order must match the final client-side ColModel order
+
+**Status: Confirmed project convention**
+
+Legacy jqGrid endpoints that emit XML cells from DataTable.Columns bind values by ordinal position, not by the SQL alias. If the page sorts or reorders its ColModel, the handler final SELECT must emit exactly one cell for every grid column in that same resulting order, including hidden columns.
+
+Do not rely on aliases alone to correct a shifted grid. Align the final projection explicitly, and use typed NULL placeholders only for intentionally unavailable fields so later values do not shift left.
+
+**Where implemented:**
+
+- `inc-kehoach-xuathang.aspx` -> `grid_ds_kehoachxuathang` ColModel and excelOrder.
+- `Controllers/KeHoachXuatHangController.ashx` -> `load(HttpContext context)` final grid projection.

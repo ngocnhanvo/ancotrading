@@ -8,6 +8,8 @@ using System.Data;
 using System.IO;
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using NPOI.HSSF.UserModel;
+using NPOI.SS.UserModel;
 public class DonHangController : IHttpHandler, IDisposable
 {
     private LinqDBDataContext db = new LinqDBDataContext();
@@ -90,6 +92,60 @@ public class DonHangController : IHttpHandler, IDisposable
         }
     }
 
+    // Năm ô cont trên popup là một bộ dữ liệu duy nhất.
+    // Nếu người dùng không nhập ô nào thì dùng nguyên bộ số cont của P/O.
+    // Nếu đã nhập ít nhất một ô, chỉ các ô được nhập mới có giá trị;
+    // các ô còn lại phải là 0. Nếu không nhập ô nào, dùng số từ P/O;
+    // số cont rỗng trên P/O cũng được chuẩn hóa thành 0.
+    private bool CoNhapSoCont(params decimal?[] soConts)
+    {
+        return soConts.Any(s => s.HasValue);
+    }
+
+    private decimal LaySoContTheoBoNhap(decimal? giaTriNhap, decimal? giaTriPO, bool daNhapMotOCont)
+    {
+        return (daNhapMotOCont ? giaTriNhap : giaTriPO).GetValueOrDefault();
+    }
+
+    // Một P/O đóng ghép chỉ là thành phần của P/O ưu tiên. Container của lô ghép
+    // phải được ghi nhận duy nhất ở P/O ưu tiên, tránh cộng/lặp cont khi in hoặc gửi mail.
+    private void GanContBangKhongChoHoSoDongGhep(c_donhangchungtu hsct)
+    {
+        hsct.cont20 = 0;
+        hsct.cont40 = 0;
+        hsct.cont40hc = 0;
+        hsct.cont45 = 0;
+        hsct.contLCL = 0;
+    }
+
+    // Lưu một phiên bản hồ sơ để tab "Số Lần Bổ Sung" có thể hiển thị
+    // đầy đủ hồ sơ gốc (00) và từng lần bổ sung (01, 02, ...).
+    private c_donhangchungtu_bosung_log TaoNhatKyBoSung(
+        c_donhangchungtu hsct,
+        c_donhang donhang,
+        int soThuTu,
+        DateTime ngayGui,
+        string nguoiGui)
+    {
+        return new c_donhangchungtu_bosung_log
+        {
+            id = Helper.getNewId(),
+            c_donhangchungtu_id = hsct.c_donhangchungtu_id,
+            c_donhang_id = donhang.c_donhang_id,
+            sochungtu = donhang.sochungtu,
+            sothutu = soThuTu,
+            cont20 = hsct.cont20,
+            cont40 = hsct.cont40,
+            cont40hc = hsct.cont40hc,
+            cont45 = hsct.cont45,
+            contLCL = hsct.contLCL,
+            ngaydieuchinh = hsct.ngaydieuchinh,
+            mota = hsct.mota,
+            ngaygui = ngayGui,
+            nguoigui = nguoiGui
+        };
+    }
+
     public void ChuyenChungTu(HttpContext context)
     {
         string msg = "";
@@ -99,6 +155,7 @@ public class DonHangController : IHttpHandler, IDisposable
         var slcont40hc_po = context.Request.Form["slcont40hc"].removeAllSpaceOrTrimText(true).ToNullableDecimal();
         var slcont45_po = context.Request.Form["slcont45"].removeAllSpaceOrTrimText(true).ToNullableDecimal();
         var slcontLCL_po = context.Request.Form["slcontLCL"].removeAllSpaceOrTrimText(true).ToNullableDecimal();
+        var daNhapMotOCont = CoNhapSoCont(slcont20_po, slcont40_po, slcont40hc_po, slcont45_po, slcontLCL_po);
         var nxhdc_po = context.Request.Form["nxhdc_po"].removeAllSpaceOrTrimText(true);
         var ghichu_po = context.Request.Form["ghichu_po"].removeAllSpaceOrTrimText(true);
 
@@ -224,50 +281,48 @@ public class DonHangController : IHttpHandler, IDisposable
                     goto EndEventHandler;
                 }
 
+                // Khi bổ sung lần đầu, lưu nguyên trạng hồ sơ đã gửi làm lần 00
+                // trước khi ghi đè dữ liệu trên hồ sơ hiện hành.
+                var nhatKyBoSung = db.c_donhangchungtu_bosung_logs
+                    .Where(s => s.c_donhangchungtu_id == hsctut.c_donhangchungtu_id)
+                    .ToList();
+
+                if (nhatKyBoSung.Count == 0)
+                {
+                    var ngayGuiHoSoGoc = hsctut.ngaychuyenhoso ?? hsctut.ngaytao ?? DateTime.Now;
+                    var nguoiGuiHoSoGoc = !string.IsNullOrWhiteSpace(hsctut.nguoitao)
+                        ? hsctut.nguoitao
+                        : UserUtils.getUser(context);
+
+                    db.c_donhangchungtu_bosung_logs.InsertOnSubmit(
+                        TaoNhatKyBoSung(hsctut, dhut, 0, ngayGuiHoSoGoc, nguoiGuiHoSoGoc));
+                }
+
+                // Các lần bổ sung luôn tiếp nối số lớn nhất đã lưu: 01, 02, 03...
+                soLanBoSung = nhatKyBoSung.Count == 0
+                    ? 1
+                    : nhatKyBoSung.Max(s => s.sothutu.GetValueOrDefault(0)) + 1;
+
                 hsctut.trangthai2 = Helper.Bosung;
-                hsctut.cont20 = slcont20_po;
-                hsctut.cont40 = slcont40_po;
-                hsctut.cont40hc = slcont40hc_po;
-                hsctut.cont45 = slcont45_po;
-                hsctut.contLCL = slcontLCL_po;
+                hsctut.cont20 = LaySoContTheoBoNhap(slcont20_po, dhut.cont20, daNhapMotOCont);
+                hsctut.cont40 = LaySoContTheoBoNhap(slcont40_po, dhut.cont40, daNhapMotOCont);
+                hsctut.cont40hc = LaySoContTheoBoNhap(slcont40hc_po, dhut.cont40hc, daNhapMotOCont);
+                hsctut.cont45 = LaySoContTheoBoNhap(slcont45_po, dhut.cont45, daNhapMotOCont);
+                hsctut.contLCL = LaySoContTheoBoNhap(slcontLCL_po, dhut.contle, daNhapMotOCont);
                 hsctut.mota = ghichu_po;
                 hsctut.ngaydieuchinh = nxhdc_po.ToNullableDate();
                 hsctut.ngaychuyenhoso = DateTime.Now;
 
-
-
-                //#beginvts-02-06-2026
-                // Lấy số lần bổ sung
-
-                soLanBoSung = db.c_donhangchungtu_bosung_logs
-                    .Where(s => s.c_donhangchungtu_id == hsctut.c_donhangchungtu_id)
-                    .Count() + 1;
-
-                // Lưu lịch sử
-
-                var log = new c_donhangchungtu_bosung_log();
-
-                log.id = Helper.getNewId();
-                log.c_donhangchungtu_id = hsctut.c_donhangchungtu_id;
-                log.c_donhang_id = dhut.c_donhang_id;
-                log.sochungtu = dhut.sochungtu;
-                log.sothutu = soLanBoSung;
-
-                log.cont20 = slcont20_po;
-                log.cont40 = slcont40_po;
-                log.cont40hc = slcont40hc_po;
-                log.cont45 = slcont45_po;
-                log.contLCL = slcontLCL_po;
-
-                log.ngaydieuchinh = nxhdc_po.ToNullableDate();
-                log.mota = ghichu_po;
-
-                log.ngaygui = DateTime.Now;
-                log.nguoigui = UserUtils.getUser(context);
-
-                db.c_donhangchungtu_bosung_logs.InsertOnSubmit(log);
-
-                //#endvts-02-06-2026
+                // Khi điều chỉnh P/O ưu tiên, các hồ sơ đang đóng ghép với nó
+                // không được giữ lại số cont cũ của từng P/O.
+                foreach (var hsctGhep in db.c_donhangchungtus
+                    .Where(s => s.dongghep == dhut.sochungtu && s.c_donhangchungtu_id != hsctut.c_donhangchungtu_id))
+                {
+                    GanContBangKhongChoHoSoDongGhep(hsctGhep);
+                }
+                // Lưu dữ liệu vừa gửi thành lần bổ sung mới.
+                db.c_donhangchungtu_bosung_logs.InsertOnSubmit(
+                    TaoNhatKyBoSung(hsctut, dhut, soLanBoSung, DateTime.Now, UserUtils.getUser(context)));
 
 
 
@@ -366,6 +421,14 @@ public class DonHangController : IHttpHandler, IDisposable
                         goto EndEventHandler;
                     }
 
+                    // Năm ô cont là một bộ dữ liệu: chỉ lấy lại P/O khi cả năm ô đều để trống.
+                    bool daNhapMotOContLan1 = CoNhapSoCont(slcont20Lan1, slcont40Lan1, slcont40hcLan1, slcont45Lan1, slcontLCLLan1);
+                    slcont20Lan1 = LaySoContTheoBoNhap(slcont20Lan1, dhUuTienLan1.cont20, daNhapMotOContLan1);
+                    slcont40Lan1 = LaySoContTheoBoNhap(slcont40Lan1, dhUuTienLan1.cont40, daNhapMotOContLan1);
+                    slcont40hcLan1 = LaySoContTheoBoNhap(slcont40hcLan1, dhUuTienLan1.cont40hc, daNhapMotOContLan1);
+                    slcont45Lan1 = LaySoContTheoBoNhap(slcont45Lan1, dhUuTienLan1.cont45, daNhapMotOContLan1);
+                    slcontLCLLan1 = LaySoContTheoBoNhap(slcontLCLLan1, dhUuTienLan1.contle, daNhapMotOContLan1);
+
                     string sctutLan1 = dhUuTienLan1.sochungtu;
 
                     string nvctutLan1 = db.nhanviens
@@ -433,6 +496,8 @@ public class DonHangController : IHttpHandler, IDisposable
                         }
                         else
                         {
+                            // P/O đóng ghép chỉ dùng để truy vết hàng; cont được ghi ở P/O ưu tiên.
+                            GanContBangKhongChoHoSoDongGhep(hsct);
                             hsct.dongghep = sctutLan1;
                         }
 
@@ -485,6 +550,14 @@ public class DonHangController : IHttpHandler, IDisposable
                             msg = $@"Không tìm thấy đơn hàng ưu tiên lần {lan}";
                             goto EndEventHandler;
                         }
+
+                        // Từng lần chuyển xuất cũng áp dụng quy tắc cho cả bộ năm ô cont.
+                        bool daNhapMotOContLan = CoNhapSoCont(slcont20Lan, slcont40Lan, slcont40hcLan, slcont45Lan, slcontLCLLan);
+                        slcont20Lan = LaySoContTheoBoNhap(slcont20Lan, dhUuTienLan.cont20, daNhapMotOContLan);
+                        slcont40Lan = LaySoContTheoBoNhap(slcont40Lan, dhUuTienLan.cont40, daNhapMotOContLan);
+                        slcont40hcLan = LaySoContTheoBoNhap(slcont40hcLan, dhUuTienLan.cont40hc, daNhapMotOContLan);
+                        slcont45Lan = LaySoContTheoBoNhap(slcont45Lan, dhUuTienLan.cont45, daNhapMotOContLan);
+                        slcontLCLLan = LaySoContTheoBoNhap(slcontLCLLan, dhUuTienLan.contle, daNhapMotOContLan);
 
                         string logHsctId = idut;
 
@@ -650,12 +723,16 @@ public class DonHangController : IHttpHandler, IDisposable
                     if (laNhieuDonRiengLe)
                     {
                         // Gửi nhiều đơn riêng lẻ:
-                        // Không có đơn hàng ưu tiên
-                        // Không cont
+                        // Không có đơn hàng ưu tiên; mỗi hồ sơ dùng số cont đang có của chính P/O.
                         // Không ngày điều chỉnh
                         // Không đóng ghép
                         hsct.mota = ghichu_po;
                         hsct.ngaychuyenhoso = DateTime.Now;
+                        hsct.cont20 = dh.cont20.GetValueOrDefault();
+                        hsct.cont40 = dh.cont40.GetValueOrDefault();
+                        hsct.cont40hc = dh.cont40hc.GetValueOrDefault();
+                        hsct.cont45 = dh.cont45.GetValueOrDefault();
+                        hsct.contLCL = dh.contle.GetValueOrDefault();
 
                         // Lấy hồ sơ đầu tiên để lưu tập tin đính kèm và gửi mail
                         if (string.IsNullOrWhiteSpace(idut))
@@ -670,11 +747,12 @@ public class DonHangController : IHttpHandler, IDisposable
                     }
                     else if (laDacBiet)
                     {
-                        hsct.cont20 = dh.cont20;
-                        hsct.cont40 = dh.cont40;
-                        hsct.cont40hc = dh.cont40hc;
-                        hsct.cont45 = dh.cont45;
-                        hsct.contLCL = dh.contle;
+                        bool laDongUuTienDacBiet = dh.c_donhang_id == dhut_po;
+                        hsct.cont20 = laDongUuTienDacBiet ? LaySoContTheoBoNhap(slcont20_po, dh.cont20, daNhapMotOCont) : dh.cont20.GetValueOrDefault();
+                        hsct.cont40 = laDongUuTienDacBiet ? LaySoContTheoBoNhap(slcont40_po, dh.cont40, daNhapMotOCont) : dh.cont40.GetValueOrDefault();
+                        hsct.cont40hc = laDongUuTienDacBiet ? LaySoContTheoBoNhap(slcont40hc_po, dh.cont40hc, daNhapMotOCont) : dh.cont40hc.GetValueOrDefault();
+                        hsct.cont45 = laDongUuTienDacBiet ? LaySoContTheoBoNhap(slcont45_po, dh.cont45, daNhapMotOCont) : dh.cont45.GetValueOrDefault();
+                        hsct.contLCL = laDongUuTienDacBiet ? LaySoContTheoBoNhap(slcontLCL_po, dh.contle, daNhapMotOCont) : dh.contle.GetValueOrDefault();
                         hsct.ngaychuyenhoso = DateTime.Now;
 
                         if (dh.c_donhang_id == dhut_po)
@@ -691,11 +769,11 @@ public class DonHangController : IHttpHandler, IDisposable
                     {
                         if (dh.c_donhang_id == dhut_po)
                         {
-                            hsct.cont20 = slcont20_po;
-                            hsct.cont40 = slcont40_po;
-                            hsct.cont40hc = slcont40hc_po;
-                            hsct.cont45 = slcont45_po;
-                            hsct.contLCL = slcontLCL_po;
+                            hsct.cont20 = LaySoContTheoBoNhap(slcont20_po, dh.cont20, daNhapMotOCont);
+                            hsct.cont40 = LaySoContTheoBoNhap(slcont40_po, dh.cont40, daNhapMotOCont);
+                            hsct.cont40hc = LaySoContTheoBoNhap(slcont40hc_po, dh.cont40hc, daNhapMotOCont);
+                            hsct.cont45 = LaySoContTheoBoNhap(slcont45_po, dh.cont45, daNhapMotOCont);
+                            hsct.contLCL = LaySoContTheoBoNhap(slcontLCL_po, dh.contle, daNhapMotOCont);
                             hsct.mota = ghichu_po;
                             hsct.ngaydieuchinh = nxhdc_po.ToNullableDate();
                             hsct.ngaychuyenhoso = DateTime.Now;
@@ -709,6 +787,8 @@ public class DonHangController : IHttpHandler, IDisposable
                         }
                         else
                         {
+                            // P/O đóng ghép không được sao chép cont cũ sang Hồ sơ chứng từ.
+                            GanContBangKhongChoHoSoDongGhep(hsct);
                             hsct.dongghep = sctut;
                         }
                     }
@@ -974,18 +1054,101 @@ public class DonHangController : IHttpHandler, IDisposable
                     //{
                     string rows = "";
                     int stt = 0;
+                    var donHangGuiMail = new List<KeyValuePair<c_donhang, int>>();
 
-                    foreach (var dh in dhs
-                        .OrderBy(s => s.c_donhang_id == dhut_po ? 0 : 1)
-                        .ThenBy(s => s.ngaylap))
+                    if (laChuyenXuatNhieuLan)
                     {
+                        // Mỗi lần chuyển xuất là một dòng riêng trong email.
+                        // Không dùng danh sách PO chung vì sẽ làm thông tin cont/ghi chú bị gộp.
+                        for (int lan = 1; lan <= soLanChuyenXuat; lan++)
+                        {
+                            string donHangUuTienId = (context.Request.Form["dhut_po_lan_" + lan] ?? "").removeAllSpaceOrTrimText(true);
+                            var donHangUuTien = dhs.FirstOrDefault(s => s.c_donhang_id == donHangUuTienId);
+
+                            if (donHangUuTien != null)
+                            {
+                                donHangGuiMail.Add(new KeyValuePair<c_donhang, int>(donHangUuTien, lan));
+                            }
+                        }
+                    }
+                    else
+                    {
+                        foreach (var dhGuiMail in dhs
+                            .OrderBy(s => s.c_donhang_id == dhut_po ? 0 : 1)
+                            .ThenBy(s => s.ngaylap))
+                        {
+                            donHangGuiMail.Add(new KeyValuePair<c_donhang, int>(dhGuiMail, 0));
+                        }
+                    }
+
+                    foreach (var donHangGuiMailItem in donHangGuiMail)
+                    {
+                        var dh = donHangGuiMailItem.Key;
+                        int lanChuyenXuat = donHangGuiMailItem.Value;
                         stt++;
+
+                    decimal? slcont20GuiMail = slcont20_po;
+                    decimal? slcont40GuiMail = slcont40_po;
+                    decimal? slcont40hcGuiMail = slcont40hc_po;
+                    decimal? slcont45GuiMail = slcont45_po;
+                    decimal? slcontLCLGuiMail = slcontLCL_po;
+                    string ghiChuGuiMail = ghichu_po;
+                    bool daCoDuLieuContHSCT = false;
+
+                    if (laChuyenXuatNhieuLan)
+                    {
+                        slcont20GuiMail = (context.Request.Form["slcont20_lan_" + lanChuyenXuat] ?? "").removeAllSpaceOrTrimText(true).ToNullableDecimal();
+                        slcont40GuiMail = (context.Request.Form["slcont40_lan_" + lanChuyenXuat] ?? "").removeAllSpaceOrTrimText(true).ToNullableDecimal();
+                        slcont40hcGuiMail = (context.Request.Form["slcont40hc_lan_" + lanChuyenXuat] ?? "").removeAllSpaceOrTrimText(true).ToNullableDecimal();
+                        slcont45GuiMail = (context.Request.Form["slcont45_lan_" + lanChuyenXuat] ?? "").removeAllSpaceOrTrimText(true).ToNullableDecimal();
+                        slcontLCLGuiMail = (context.Request.Form["slcontLCL_lan_" + lanChuyenXuat] ?? "").removeAllSpaceOrTrimText(true).ToNullableDecimal();
+                        ghiChuGuiMail = (context.Request.Form["ghichu_po_lan_" + lanChuyenXuat] ?? "").removeAllSpaceOrTrimText(true);
+
+                        bool daNhapMotOContGuiMail = CoNhapSoCont(slcont20GuiMail, slcont40GuiMail, slcont40hcGuiMail, slcont45GuiMail, slcontLCLGuiMail);
+                        slcont20GuiMail = LaySoContTheoBoNhap(slcont20GuiMail, dh.cont20, daNhapMotOContGuiMail);
+                        slcont40GuiMail = LaySoContTheoBoNhap(slcont40GuiMail, dh.cont40, daNhapMotOContGuiMail);
+                        slcont40hcGuiMail = LaySoContTheoBoNhap(slcont40hcGuiMail, dh.cont40hc, daNhapMotOContGuiMail);
+                        slcont45GuiMail = LaySoContTheoBoNhap(slcont45GuiMail, dh.cont45, daNhapMotOContGuiMail);
+                        slcontLCLGuiMail = LaySoContTheoBoNhap(slcontLCLGuiMail, dh.contle, daNhapMotOContGuiMail);
+                    }
+
+                    // Email phải dùng đúng số cont đã lưu ở Hồ sơ chứng từ, nhất là khi
+                    // người dùng điều chỉnh về 0 hoặc khi P/O là dòng đóng ghép.
+                    if (!laChuyenXuatNhieuLan)
+                    {
+                        var hsctGuiMail = db.c_donhangchungtus
+                            .Where(s => s.c_donhang_id == dh.c_donhang_id)
+                            .OrderByDescending(s => s.ngaycapnhat)
+                            .FirstOrDefault();
+
+                        if (hsctGuiMail != null)
+                        {
+                            slcont20GuiMail = hsctGuiMail.cont20.GetValueOrDefault();
+                            slcont40GuiMail = hsctGuiMail.cont40.GetValueOrDefault();
+                            slcont40hcGuiMail = hsctGuiMail.cont40hc.GetValueOrDefault();
+                            slcont45GuiMail = hsctGuiMail.cont45.GetValueOrDefault();
+                            slcontLCLGuiMail = hsctGuiMail.contLCL.GetValueOrDefault();
+                            daCoDuLieuContHSCT = true;
+                        }
+                    }
+
+                    // Với luồng thông thường, ưu tiên tuyệt đối số đã lưu ở HSCT.
+                    // Nhánh dự phòng chỉ dùng khi HSCT không thể truy vấn được.
+                    if (!laChuyenXuatNhieuLan && !daCoDuLieuContHSCT)
+                    {
+                        slcont20GuiMail = LaySoContTheoBoNhap(slcont20_po, dh.cont20, daNhapMotOCont);
+                        slcont40GuiMail = LaySoContTheoBoNhap(slcont40_po, dh.cont40, daNhapMotOCont);
+                        slcont40hcGuiMail = LaySoContTheoBoNhap(slcont40hc_po, dh.cont40hc, daNhapMotOCont);
+                        slcont45GuiMail = LaySoContTheoBoNhap(slcont45_po, dh.cont45, daNhapMotOCont);
+                        slcontLCLGuiMail = LaySoContTheoBoNhap(slcontLCL_po, dh.contle, daNhapMotOCont);
+                    }
+
                     var dtkd = db.md_doitackinhdoanhs
                         .FirstOrDefault(x => x.md_doitackinhdoanh_id == dh.md_doitackinhdoanh_id);
 
                     //string maKhachHang = dtkd != null ? dtkd.ten_dtkd : "";
                     string maKhachHang = dtkd != null ? (dtkd.ma_dtkd ?? "") : "";
-                    bool laDongUuTien = dh.c_donhang_id == dhut_po;
+                    bool laDongUuTien = laChuyenXuatNhieuLan || dh.c_donhang_id == dhut_po;
 
                     string dongGhep = "";
                     string cont20Mail = "";
@@ -1030,46 +1193,16 @@ public class DonHangController : IHttpHandler, IDisposable
                     //}   
 
 
-                    if (laNhieuDonRiengLe)
-                    {
-                        // Gửi nhiều đơn riêng lẻ: toàn bộ cont và đóng ghép để rỗng
+                    if (laNhieuDonRiengLe || laDacBiet || laDongUuTien)
                         dongGhep = "";
-                        cont20Mail = "";
-                        cont40Mail = "";
-                        cont40hcMail = "";
-                        cont45Mail = "";
-                        contLCLMail = "";
-                    }
-                    else if (!laDacBiet)
-                    {
-                        if (laDongUuTien)
-                        {
-                            dongGhep = "";
-                            cont20Mail = slcont20_po.ToString();
-                            cont40Mail = slcont40_po.ToString();
-                            cont40hcMail = slcont40hc_po.ToString();
-                            cont45Mail = slcont45_po.ToString();
-                            contLCLMail = slcontLCL_po.ToString();
-                        }
-                        else
-                        {
-                            dongGhep = sctut;
-                            cont20Mail = "";
-                            cont40Mail = "";
-                            cont40hcMail = "";
-                            cont45Mail = "";
-                            contLCLMail = "";
-                        }
-                    }
                     else
-                    {
-                        dongGhep = "";
-                        cont20Mail = dh.cont20.ToString();
-                        cont40Mail = dh.cont40.ToString();
-                        cont40hcMail = dh.cont40hc.ToString();
-                        cont45Mail = dh.cont45.ToString();
-                        contLCLMail = dh.contle.ToString();
-                    }
+                        dongGhep = sctut;
+
+                    cont20Mail = slcont20GuiMail.ToString();
+                    cont40Mail = slcont40GuiMail.ToString();
+                    cont40hcMail = slcont40hcGuiMail.ToString();
+                    cont45Mail = slcont45GuiMail.ToString();
+                    contLCLMail = slcontLCLGuiMail.ToString();
 
 
                     // Nhà cung ứng hiển thị cột ở Table  Hồ Sơ 
@@ -1095,7 +1228,7 @@ public class DonHangController : IHttpHandler, IDisposable
                         <td>{HttpUtility.HtmlEncode(dh.sochungtu)}</td>
                         <td>{HttpUtility.HtmlEncode(dh.customer_order_no)}</td>
                         <td style='text-align:center'>{(dh.shipmenttime.HasValue ? dh.shipmenttime.Value.ToString("dd/MM/yyyy") : "")}</td>
-                        <td style='text-align:center'>{(dh.shipmentdate.HasValue ? dh.shipmentdate.Value.ToString("dd/MM/yyyy") : "")}</td>
+                        <td style='text-align:center'>{(dh.shipmenttime.HasValue ? dh.shipmenttime.Value.AddDays(-7).ToString("dd/MM/yyyy") : "")}</td>
                         <td style='text-align:right'>{cont20Mail}</td>
                         <td style='text-align:right'>{cont40Mail}</td>
                         <td style='text-align:right'>{cont40hcMail}</td>
@@ -1106,6 +1239,7 @@ public class DonHangController : IHttpHandler, IDisposable
                         <td style='text-align:center'>
                             {HttpUtility.HtmlEncode(cocDonHang)}
                         </td>
+                        <td>{HttpUtility.HtmlEncode(ghiChuGuiMail)}</td>
                     </tr>";
                 }
 
@@ -1120,6 +1254,11 @@ public class DonHangController : IHttpHandler, IDisposable
 
 
                     string title = $@"Gửi CT đơn hàng ""{scts}""";
+                string thongBaoChuyenXuat = "";
+                if (laChuyenXuatNhieuLan)
+                {
+                    thongBaoChuyenXuat = $"<p><strong>Chuyển xuất {soLanChuyenXuat} lần</strong></p>";
+                }
 
                 string body = $@"
                     <div style='font-family:Arial;font-size:14px'>
@@ -1143,10 +1282,12 @@ public class DonHangController : IHttpHandler, IDisposable
                                     <th>Đóng ghép</th>
                                     <th>Nhà Cung Ứng</th>
                                     <th>Cọc Đơn Hàng</th>
+                                    <th>Ghi Chú</th>
                                 </tr>
                             </thead>
                             <tbody>{rows}</tbody>
                         </table>
+                    {thongBaoChuyenXuat}
                     </div>";
                 //string title = $@"Gửi CT đơn hàng ""{scts}""";
                 //string body = $@"
@@ -1217,6 +1358,12 @@ public class DonHangController : IHttpHandler, IDisposable
                     attachments.Add(attachment);
                 }
 
+                var shippingDetailAttachment = TaoFileExcelShippingDetail(dhs);
+                if (shippingDetailAttachment != null)
+                {
+                    attachments.Add(shippingDetailAttachment);
+                }
+
                 string cc = $"{nv.email_cc},{emailTBPs}";
                 mail.Send(
                     nv.email
@@ -1243,6 +1390,118 @@ EndEventHandler:;
 context.Response.Write(msg);
     }
 
+    private System.Net.Mail.Attachment TaoFileExcelShippingDetail(List<c_donhang> dhs)
+    {
+        var poIds = dhs.Select(s => s.c_donhang_id).Distinct().ToList();
+        var shippingDetails = (
+            from spd in db.c_donhang_spds
+            join dh in db.c_donhangs on spd.c_donhang_id equals dh.c_donhang_id
+            where poIds.Contains(spd.c_donhang_id)
+            orderby dh.sochungtu, spd.ngaytao
+            select new
+            {
+                dh.sochungtu,
+                spd.trangthai,
+                spd.TenKhachHang,
+                spd.Forwarder,
+                spd.Shipper,
+                spd.Consignee,
+                spd.Notify,
+                spd.AlsoNotify,
+                spd.POD,
+                spd.PlaceOfDelivery,
+                spd.AddressForSendingOriginalDocs,
+                spd.EmailSendPaymentRequest,
+                spd.CacLoaiCTYC,
+                spd.mota,
+                spd.ngaytao
+            }).ToList();
+
+        if (shippingDetails.Count == 0)
+        {
+            return null;
+        }
+
+        var workbook = new HSSFWorkbook();
+        ISheet sheet = workbook.CreateSheet("Shipping Detail");
+
+        IFont headerFont = workbook.CreateFont();
+        headerFont.Boldweight = (short)FontBoldWeight.Bold;
+
+        ICellStyle headerStyle = workbook.CreateCellStyle();
+        headerStyle.SetFont(headerFont);
+        headerStyle.WrapText = true;
+
+        ICellStyle contentStyle = workbook.CreateCellStyle();
+        contentStyle.WrapText = true;
+        contentStyle.VerticalAlignment = VerticalAlignment.Top;
+
+        string[] headers = new string[]
+        {
+            "Số PO", "Trạng thái", "Tên khách hàng", "Forwarder", "Shipper",
+            "Consignee", "Notify", "Also Notify", "POD", "Place Of Delivery",
+            "Address for sending original docs", "Email send payment request",
+            "Các loại CT yêu cầu", "Ngày tạo", "Mô tả"
+        };
+
+        IRow headerRow = sheet.CreateRow(0);
+        for (int i = 0; i < headers.Length; i++)
+        {
+            ICell cell = headerRow.CreateCell(i);
+            cell.SetCellValue(headers[i]);
+            cell.CellStyle = headerStyle;
+        }
+
+        int rowIndex = 1;
+        foreach (var spd in shippingDetails)
+        {
+            IRow row = sheet.CreateRow(rowIndex++);
+            string[] values = new string[]
+            {
+                spd.sochungtu ?? String.Empty,
+                spd.trangthai ?? String.Empty,
+                spd.TenKhachHang ?? String.Empty,
+                spd.Forwarder ?? String.Empty,
+                spd.Shipper ?? String.Empty,
+                spd.Consignee ?? String.Empty,
+                spd.Notify ?? String.Empty,
+                spd.AlsoNotify ?? String.Empty,
+                spd.POD ?? String.Empty,
+                spd.PlaceOfDelivery ?? String.Empty,
+                spd.AddressForSendingOriginalDocs ?? String.Empty,
+                spd.EmailSendPaymentRequest ?? String.Empty,
+                spd.CacLoaiCTYC ?? String.Empty,
+                spd.ngaytao.HasValue ? spd.ngaytao.Value.ToString("dd/MM/yyyy HH:mm") : String.Empty,
+                spd.mota ?? String.Empty
+            };
+
+            for (int i = 0; i < values.Length; i++)
+            {
+                ICell cell = row.CreateCell(i);
+                cell.SetCellValue(values[i]);
+                cell.CellStyle = contentStyle;
+            }
+        }
+
+        int[] columnWidths = new int[]
+        {
+            4200, 3200, 7000, 6000, 6000, 6000, 6000, 6000, 4500, 6500,
+            10000, 8500, 8500, 4200, 9000
+        };
+        for (int i = 0; i < columnWidths.Length; i++)
+        {
+            sheet.SetColumnWidth(i, columnWidths[i]);
+        }
+
+        var stream = new MemoryStream();
+        workbook.Write(stream);
+        stream.Position = 0;
+
+        return new System.Net.Mail.Attachment(
+            stream,
+            "Shipping_Detail_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".xls",
+            "application/vnd.ms-excel");
+    }
     public void ChuyenDonHang(HttpContext context)
 {
     string msg = "";
@@ -2190,21 +2449,77 @@ public void edit(HttpContext context)
         c_donhang m = db.c_donhangs.Single(p => p.c_donhang_id == context.Request.Form["id"]);
         var ngaypass = context.Request.Form["ngaypass"].removeAllSpaceOrTrimText(false).ToNullableDate();
         var nvct = context.Request.Form["nhanvienCT"].removeAllSpaceOrTrimText(true);
+        string choXuatValue = (context.Request.Form["cho_xuat"] ?? String.Empty).ToLower();
+        bool choXuat = choXuatValue.Equals("on") || choXuatValue.Equals("true") || choXuatValue.Equals("1");
+        DateTime? ngayBHXN = context.Request.Form["ngayBHXN"].removeAllSpaceOrTrimText(true).ToNullableDate();
+        DateTime? ngayBHXNTruocKhiLuu = m.ngayBHXN;
 
         if (m.md_trangthai_id.Equals(Helper.HIEULUC))
         {
-            var tbps = Public.layTruongBoPhan(db, Helper.TENBP_CHUNGTU).Select(s => s.email).ToList();
-            if (tbps.Count <= 0)
-            {
-                jqGridHelper.Utils.writeResult(0, $@"Không tìm thấy trưởng bộ phận của bộ phận {Helper.TENBP_CHUNGTU}");
-                goto EndEventHandler;
-            }
-            string emailTBPs = string.Join(";", tbps);
-
             m.portdischarge = context.Request.Form["portdischarge"];
             m.mota = context.Request.Form["mota"];
             m.ghichu = context.Request.Form["ghichu"];
             m.nhanvienCT = nvct;
+
+            if (choXuat && ngayBHXN == null)
+            {
+                jqGridHelper.Utils.writeResult(0, "Vui lòng chọn Ngày bán hàng XNXH khi đã tick Cho xuất.");
+                goto EndEventHandler;
+            }
+
+            // Checkbox Cho xuất được suy ra từ ngày: bỏ tick sẽ xóa ngày ở cả ba nghiệp vụ liên quan.
+            if (!choXuat) ngayBHXN = null;
+
+            // Chỉ gửi thông báo khi người dùng vừa xác nhận một ngày xuất mới/điều chỉnh.
+            bool coCapNhatNgayBHXN = choXuat && ngayBHXN.HasValue && ngayBHXNTruocKhiLuu != ngayBHXN;
+            nhanvien nguoiLapPO = null;
+            nhanvien nhanVienChungTu = null;
+            md_smtp smtpNguoiLapPO = null;
+
+            if (coCapNhatNgayBHXN)
+            {
+                nguoiLapPO = db.nhanviens.FirstOrDefault(s => s.manv == m.nguoilap);
+                if (nguoiLapPO == null || string.IsNullOrWhiteSpace(nguoiLapPO.email))
+                {
+                    jqGridHelper.Utils.writeResult(0, "Không tìm thấy email của người lập P/O để gửi thông báo Ngày bán hàng XNXH.");
+                    goto EndEventHandler;
+                }
+
+                nhanVienChungTu = db.nhanviens.FirstOrDefault(s => s.manv == nvct);
+                if (nhanVienChungTu == null || string.IsNullOrWhiteSpace(nhanVienChungTu.email))
+                {
+                    jqGridHelper.Utils.writeResult(0, "Vui lòng chọn Nhân viên CT có địa chỉ email trước khi xác nhận Cho xuất.");
+                    goto EndEventHandler;
+                }
+
+                smtpNguoiLapPO = db.md_smtps.FirstOrDefault(s => s.macdinh.Equals(true));
+                if (!string.IsNullOrWhiteSpace(nguoiLapPO.smtp))
+                    smtpNguoiLapPO = db.md_smtps.FirstOrDefault(s => s.md_smtp_id == nguoiLapPO.smtp);
+
+                if (smtpNguoiLapPO == null || string.IsNullOrWhiteSpace(smtpNguoiLapPO.smtpserver) || !smtpNguoiLapPO.port.HasValue)
+                {
+                    jqGridHelper.Utils.writeResult(0, "Chưa cấu hình SMTP cho tài khoản email của người lập P/O.");
+                    goto EndEventHandler;
+                }
+            }
+
+            m.ngayBHXN = ngayBHXN;
+            m.ngaycapnhat = DateTime.Now;
+            m.nguoicapnhat = UserUtils.getUser(context);
+
+            foreach (var hsct in db.c_donhangchungtus.Where(s => s.c_donhang_id == m.c_donhang_id))
+            {
+                hsct.ngayBHXN = ngayBHXN;
+                hsct.ngaycapnhat = DateTime.Now;
+                hsct.nguoicapnhat = UserUtils.getUser(context);
+            }
+
+            foreach (var keHoach in db.c_kehoachxuathangs.Where(s => s.c_donhang_id == m.c_donhang_id))
+            {
+                keHoach.ngayBHXN = ngayBHXN;
+                keHoach.ngaycapnhat = DateTime.Now;
+                keHoach.nguoicapnhat = UserUtils.getUser(context);
+            }
 
             var codoingaypass = false;
             var emailNVCT = "";
@@ -2231,7 +2546,44 @@ public void edit(HttpContext context)
                     }
                 }
             }
+
+            string emailTBPs = "";
+            if (codoingaypass)
+            {
+                var tbps = Public.layTruongBoPhan(db, Helper.TENBP_CHUNGTU).Select(s => s.email).ToList();
+                if (tbps.Count <= 0)
+                {
+                    jqGridHelper.Utils.writeResult(0, $@"Không tìm thấy trưởng bộ phận của bộ phận {Helper.TENBP_CHUNGTU}");
+                    goto EndEventHandler;
+                }
+                emailTBPs = string.Join(";", tbps);
+            }
             db.SubmitChanges();
+
+            // Dữ liệu đã lưu thành công mới được phép gửi thông báo.
+            if (coCapNhatNgayBHXN)
+            {
+                var mailNgayXNXH = new GoogleMail();
+                mailNgayXNXH.Email = nguoiLapPO.email;
+                mailNgayXNXH.Password = nguoiLapPO.email_pass;
+                mailNgayXNXH.Smtp = smtpNguoiLapPO.smtpserver;
+                mailNgayXNXH.Port = smtpNguoiLapPO.port.Value;
+                mailNgayXNXH.Ssl = smtpNguoiLapPO.use_ssl.GetValueOrDefault(false);
+
+                string ccNgayXNXH = "nganha@ancopottery.com," + nguoiLapPO.email;
+                string titleNgayXNXH = "[AncoTrading] Xác nhận ngày bắt đầu xuất hàng – PO " + m.sochungtu;
+                string bodyNgayXNXH = "Bán hàng xác nhận ngày bắt đầu được xuất: "
+                    + ngayBHXN.Value.ToString(Extension.fmtDate) + ".";
+
+                mailNgayXNXH.Send(
+                    nguoiLapPO.email,
+                    nhanVienChungTu.email,
+                    ccNgayXNXH,
+                    "",
+                    titleNgayXNXH,
+                    bodyNgayXNXH,
+                    new List<System.Net.Mail.Attachment>());
+            }
 
             if (codoingaypass)
             {
@@ -2594,6 +2946,7 @@ public void load(HttpContext context)
             dh.discount_hehang,
             dh.discount_hehang_value,
             dh.ngaypass,
+            case when dh.ngayBHXN is null then cast(0 as bit) else cast(1 as bit) end as cho_xuat,
             dh.ngayBHXN,
             dh.nhanvienCT,
             ROW_NUMBER() OVER (ORDER BY {2} {3}) as RowNum 
@@ -2686,6 +3039,7 @@ public void load(HttpContext context)
         xml += "<cell><![CDATA[" + row["discount_hehang"] + "]]></cell>";
         xml += "<cell><![CDATA[" + row["discount_hehang_value"] + "]]></cell>";
         xml += "<cell><![CDATA[" + ((!row["ngaypass"].ToString().Equals("")) ? DateTime.Parse(row["ngaypass"].ToString()).ToString("dd/MM/yyyy") : "") + "]]></cell>";
+        xml += "<cell><![CDATA[" + row["cho_xuat"] + "]]></cell>";
         xml += "<cell><![CDATA[" + ((!row["ngayBHXN"].ToString().Equals("")) ? DateTime.Parse(row["ngayBHXN"].ToString()).ToString("dd/MM/yyyy") : "") + "]]></cell>";
         xml += "<cell><![CDATA[" + row["nhanvienCT"] + "]]></cell>";
         xml += "</row>";

@@ -115,10 +115,35 @@ public partial class Views_hosochungtu_printHSCT_BookCont : System.Web.UI.Page
                         FOR XML PATH(''), TYPE
                     ).value('.', 'nvarchar(max)'), 1, 2, '') AS hscode
                 ) hs
+                -- Gross Weight phải dùng cùng công thức với Packing List của P/O.
+                -- Không dùng g_w_master vì đây là giá trị nhập tay và có thể khác dữ liệu in Packing List.
                 outer apply (
-                    SELECT sum(ddh.g_w_master) as gw
+                    SELECT SUM(
+                        CASE WHEN ISNULL(ddh.sl_inner, 0) > 1 THEN
+                            ROUND(
+                                ((ISNULL(ddh.l1, 0) + ISNULL(ddh.w1, 0)) *
+                                 (ISNULL(ddh.w1, 0) + ISNULL(ddh.h1, 0)) / 5400 *
+                                 ISNULL(ddh.sl_outer, 0) / NULLIF(ddh.sl_inner, 0)) *
+                                CASE WHEN ISNULL(ddh.sl_outer, 0) = 0 THEN 0
+                                     ELSE ROUND(ISNULL(ddh.soluong, 0) / ddh.sl_outer, 1) END +
+                                ISNULL(dbo.f_convertKgToPounds(sp.trongluong, dhCalc.md_trongluong_id), 0) *
+                                ISNULL(ddh.soluong, 0)
+                            , 2)
+                        ELSE
+                            ROUND(
+                                (ISNULL(ddh.l2, 0) + ISNULL(ddh.w2, 0)) *
+                                (ISNULL(ddh.w2, 0) + ISNULL(ddh.h2, 0)) / 5400 *
+                                CASE WHEN ISNULL(ddh.sl_outer, 0) = 0 THEN 0
+                                     ELSE ROUND(ISNULL(ddh.soluong, 0) / ddh.sl_outer, 1) END +
+                                ISNULL(dbo.f_convertKgToPounds(sp.trongluong, dhCalc.md_trongluong_id), 0) *
+                                ISNULL(ddh.soluong, 0)
+                            , 2)
+                        END
+                    ) as gw
                     FROM c_dongdonhang ddh
-                    WHERE ddh.c_donhang_id = dh2.c_donhang_id  
+                    INNER JOIN c_donhang dhCalc ON dhCalc.c_donhang_id = ddh.c_donhang_id
+                    LEFT JOIN md_sanpham sp ON sp.md_sanpham_id = ddh.md_sanpham_id
+                    WHERE ddh.c_donhang_id = dh2.c_donhang_id
                 ) gw
             WHERE
                 dh.c_donhangchungtu_id = '{id}'

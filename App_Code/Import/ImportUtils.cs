@@ -198,6 +198,12 @@ public static class ImportUtils
         return bg;
     }
 
+    public static md_donggoisanpham getDongGoiSanPham2(String iddg, String idsp)
+    {
+        md_donggoisanpham dgsp = db.md_donggoisanphams.FirstOrDefault(p => p.md_donggoi_id.Equals(iddg) && p.md_sanpham_id.Equals(idsp));
+        return dgsp;
+    }
+
     public static md_donggoisanpham getDongGoiSanPham(String maDongGoi, String maSanPham)
     {
         md_donggoi dg = ImportUtils.getDongGoi(maDongGoi);

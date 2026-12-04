@@ -7,7 +7,10 @@
 <%--#beginvts-02-06-2026--%>
 <%@ Register Src="solanbosung.ascx" TagName="slbs" TagPrefix="detail" %>
 <%@ Register Src="solanxuat.ascx" TagName="slx" TagPrefix="detail" %>
-<%--#endvts-02-06-2026--%>
+<%--#endvts-02-06-2026--%> 
+
+
+
 
 <script type="text/javascript">
     var id_inc_hosochungtu = "";

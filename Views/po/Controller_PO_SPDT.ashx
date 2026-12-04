@@ -8,6 +8,8 @@ using System.Data;
 using ExcelLibrary.SpreadSheet;
 using System.Collections.Generic;
 using System.IO;
+using NPOI.HSSF.UserModel;
+using NPOI.SS.UserModel;
 public class Controller_PO_SPDT : IHttpHandler, IDisposable
 {
     private LinqDBDataContext db = new LinqDBDataContext();
@@ -113,6 +115,7 @@ public class Controller_PO_SPDT : IHttpHandler, IDisposable
 
             string title = $@"Gửi bổ sung / điều chinh shipping detail ({donhang.sochungtu})", body = $@"Nội dung: {ghichu}";
             var attachments = new List<System.Net.Mail.Attachment>();
+            attachments.Add(TaoFileExcelShippingDetail(donhang, spd));
 
             string cc = $"{nv.email},{emailTBPs}";
             mail.Send(
@@ -136,6 +139,87 @@ public class Controller_PO_SPDT : IHttpHandler, IDisposable
         context.Response.Write(msg);
     }
 
+    private System.Net.Mail.Attachment TaoFileExcelShippingDetail(c_donhang donhang, c_donhang_spd spd)
+    {
+        var workbook = new HSSFWorkbook();
+        ISheet sheet = workbook.CreateSheet("Shipping Detail");
+
+        IFont headerFont = workbook.CreateFont();
+        headerFont.Boldweight = (short)FontBoldWeight.Bold;
+
+        ICellStyle headerStyle = workbook.CreateCellStyle();
+        headerStyle.SetFont(headerFont);
+        headerStyle.WrapText = true;
+
+        ICellStyle contentStyle = workbook.CreateCellStyle();
+        contentStyle.WrapText = true;
+        contentStyle.VerticalAlignment = VerticalAlignment.Top;
+
+        string[] headers = new string[]
+        {
+            "Số PO", "Trạng thái", "Tên khách hàng", "Forwarder", "Shipper",
+            "Consignee", "Notify", "Also Notify", "POD", "Place Of Delivery",
+            "Address for sending original docs", "Email send payment request",
+            "Các loại CT yêu cầu", "Ngày tạo", "Mô tả"
+        };
+
+        IRow headerRow = sheet.CreateRow(0);
+        for (int i = 0; i < headers.Length; i++)
+        {
+            ICell cell = headerRow.CreateCell(i);
+            cell.SetCellValue(headers[i]);
+            cell.CellStyle = headerStyle;
+        }
+
+        string trangThai = spd.trangthai == Helper.DAGUI
+            ? "Đã gửi"
+            : spd.trangthai == Helper.CHUAGUI ? "Chưa gửi" : spd.trangthai ?? String.Empty;
+        string[] values = new string[]
+        {
+            donhang.sochungtu ?? String.Empty,
+            trangThai,
+            spd.TenKhachHang ?? String.Empty,
+            spd.Forwarder ?? String.Empty,
+            spd.Shipper ?? String.Empty,
+            spd.Consignee ?? String.Empty,
+            spd.Notify ?? String.Empty,
+            spd.AlsoNotify ?? String.Empty,
+            spd.POD ?? String.Empty,
+            spd.PlaceOfDelivery ?? String.Empty,
+            spd.AddressForSendingOriginalDocs ?? String.Empty,
+            spd.EmailSendPaymentRequest ?? String.Empty,
+            spd.CacLoaiCTYC ?? String.Empty,
+            spd.ngaytao.HasValue ? spd.ngaytao.Value.ToString("dd/MM/yyyy HH:mm") : String.Empty,
+            spd.mota ?? String.Empty
+        };
+
+        IRow dataRow = sheet.CreateRow(1);
+        for (int i = 0; i < values.Length; i++)
+        {
+            ICell cell = dataRow.CreateCell(i);
+            cell.SetCellValue(values[i]);
+            cell.CellStyle = contentStyle;
+        }
+
+        int[] columnWidths = new int[]
+        {
+            4200, 3200, 7000, 6000, 6000, 6000, 6000, 6000, 4500, 6500,
+            10000, 8500, 8500, 4200, 9000
+        };
+        for (int i = 0; i < columnWidths.Length; i++)
+        {
+            sheet.SetColumnWidth(i, columnWidths[i]);
+        }
+
+        var stream = new MemoryStream();
+        workbook.Write(stream);
+        stream.Position = 0;
+
+        return new System.Net.Mail.Attachment(
+            stream,
+            "Shipping_Detail_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".xls",
+            "application/vnd.ms-excel");
+    }
     public void edit(HttpContext context)
     {
         string msg = "";

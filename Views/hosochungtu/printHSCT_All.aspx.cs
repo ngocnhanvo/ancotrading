@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Web;
@@ -61,6 +62,13 @@ public partial class Views_hosochungtu_printHSCT_All : System.Web.UI.Page
             var download = Request.QueryString["download"].removeAllSpaceOrTrimText(true);
             ReportViewer1.Attributes["download"] = string.IsNullOrWhiteSpace(download) ? "1" : download;
 
+            // Báo cáo này đã được tạo hoàn toàn bằng NPOI. Không gọi dịch vụ
+            // Excel Interop ngoài (localhost:61892) vì khi dịch vụ không chạy,
+            // cửa sổ xuất file sẽ chờ hết timeout và chỉ quay mãi.
+            ReportViewer1.Attributes["skipInterop"] = "1";
+
+            // Mở từ hộp thoại "Trích Xuất Dữ Liệu" phải trả trực tiếp file .xls
+            // cho cửa sổ trình duyệt, không trả JSON đường dẫn file tạm.
             PrintAnco2.exportDataWithType(task, sql, inPDF, nameTemp, nameRpt, ReportViewer1, true);
         }
         catch (System.Threading.ThreadAbortException)
@@ -127,7 +135,11 @@ public partial class Views_hosochungtu_printHSCT_All : System.Web.UI.Page
         string whereEX = "";
         string avaEX = "";
 
-        if (ids.Count > 0)
+        // Khoảng shipment time có ưu tiên cao hơn id. Điều này cũng bảo vệ các URL cũ
+        // từng gửi đồng thời id và từ ngày/đến ngày.
+        bool hasDateRange = !string.IsNullOrWhiteSpace(tungay) && !string.IsNullOrWhiteSpace(denngay);
+
+        if (ids.Count > 0 && !hasDateRange)
         {
             tungay = "";
             denngay = "";
@@ -135,17 +147,36 @@ public partial class Views_hosochungtu_printHSCT_All : System.Web.UI.Page
         }
         else
         {
-            if (string.IsNullOrWhiteSpace(tungay) || string.IsNullOrWhiteSpace(denngay))
+            if (!hasDateRange)
             {
                 throw new Exception("Không có ids hồ sơ chứng từ hoặc khoảng ngày để chiết xuất dữ liệu.");
             }
 
+            DateTime tuNgayValue;
+            DateTime denNgayValue;
+            if (!DateTime.TryParseExact(tungay.Trim(), "dd/MM/yyyy", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out tuNgayValue)
+                || !DateTime.TryParseExact(denngay.Trim(), "dd/MM/yyyy", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out denNgayValue))
+            {
+                throw new Exception("Ngày shipment time phải có định dạng dd/MM/yyyy.");
+            }
+
+            if (tuNgayValue.Date > denNgayValue.Date)
+            {
+                throw new Exception("Từ ngày shipment time không được lớn hơn đến ngày.");
+            }
+
+            tungay = tuNgayValue.ToString("dd/MM/yyyy");
+            denngay = denNgayValue.ToString("dd/MM/yyyy");
+
             avaEX = $@"
-declare @tungay datetime = convert(datetime, '{tungay} 00:00:00', 103)
-declare @denngay datetime = convert(datetime, '{denngay} 23:59:59', 103)
+declare @tungay datetime = convert(datetime, '{tuNgayValue:yyyyMMdd}', 112)
+declare @denngay datetime = convert(datetime, '{denNgayValue:yyyyMMdd}', 112)
 ";
 
-            whereEX = "and dh2.shipmenttime between @tungay and @denngay";
+            // Khoảng nửa kín bao gồm toàn bộ ngày đến, kể cả shipment time có giờ/phút/giây.
+            whereEX = "and dh2.shipmenttime >= @tungay and dh2.shipmenttime < DATEADD(day, 1, @denngay)";
         }
 
         string sql = $@"
@@ -190,6 +221,7 @@ select
     , dh.ngayXuong
     , dh.ngayCutOff
     , dh.mota
+    , dh.ghichusau as ghichu
 FROM c_donhangchungtu dh
     left join c_donhang dh2 
         on dh2.c_donhang_id = dh.c_donhang_id
@@ -245,9 +277,9 @@ order by dh.ngaytao desc
                 <th>ETD</th>
                 <th>ETA</th>
                 <th>Ngày BHXN</th>
-                <th>Ngày xưởng</th>
+                <th>Ngày xưởng đóng hàng và cung cấp chi tiết</th>
                 <th>Cut off</th>
-                <th>Ghi chú</th>
+                <th>Ghi chú của chứng từ</th>
             </tr>
         </thead>
         <tbody>
@@ -281,7 +313,7 @@ order by dh.ngaytao desc
             sb.Append(TdDate(row, "ngayBHXN"));
             sb.Append(TdDate(row, "ngayXuong"));
             sb.Append(TdDate(row, "ngayCutOff"));
-            sb.Append(Td(row, "mota"));
+            sb.Append(Td(row, "ghichu"));
             sb.Append("</tr>");
         }
 

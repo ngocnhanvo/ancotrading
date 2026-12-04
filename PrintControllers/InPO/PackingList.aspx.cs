@@ -45,7 +45,11 @@ public partial class PrintControllers_PackingList_Default : System.Web.UI.Page
             else
             {
                 decimal total_all = 0;
-                string[] c_id = c_donhang_id.Split(',');
+                string[] c_id = (c_donhang_id ?? String.Empty)
+                    .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(id => id.Trim())
+                    .Where(id => !String.IsNullOrWhiteSpace(id))
+                    .ToArray();
                 for (int i = 0; i < c_id.Count(); i++)
                 {
                     var pTang = (from p in db.c_phidonhangs where p.c_donhang_id.Equals(c_id[i]) && p.phitang.Equals(true) select p.phi).Sum();
@@ -55,7 +59,14 @@ public partial class PrintControllers_PackingList_Default : System.Web.UI.Page
                     tang = pTang == null ? 0 : pTang.Value;
                     giam = pGiam == null ? 0 : pGiam.Value;
 
-                    decimal total = (decimal)mdbc.ExecuteScalar("select totalamount from c_donhang where c_donhang_id = @c_donhang_id", "@c_donhang_id", c_id[i]);
+                    // totalamount có thể rỗng, hoặc P/O đã không còn tồn tại. Không ép (decimal)null
+                    // vì sẽ làm trang Packing List lỗi; giá trị rỗng được hiểu là 0.
+                    object totalValue = mdbc.ExecuteScalar(
+                        "select isnull(totalamount, 0) from c_donhang where c_donhang_id = @c_donhang_id",
+                        "@c_donhang_id", c_id[i]);
+                    decimal total = totalValue == null || totalValue == DBNull.Value
+                        ? 0m
+                        : Convert.ToDecimal(totalValue);
                     total = total + tang - giam;
                     total_all += total;
                 }
@@ -307,10 +318,22 @@ public partial class PrintControllers_PackingList_Default : System.Web.UI.Page
 				, '{1}' as money
 				, '{2}' as sochungtu_th
 				, '{3}' as chungloai_th
-				)B order by B.sochungtu asc, B.ma_sanpham asc
+				)B order by case when B.sochungtu = '9999' then 1 else 0 end, B.sochungtu asc, B.ma_sanpham asc
 				", c_donhang_id == null ? "" : c_donhang_id, totalWord, soct_th, cl_th.ToUpper());
                 DataTable dt = mdbc.GetData(select);
-                if (dt.Rows.Count != 0)
+                // Truy vấn luôn có một dòng tổng giả (sochungtu = 9999). Chỉ xuất Packing List
+                // khi P/O thực tế có ít nhất một dòng hàng; tránh tạo Excel rỗng và lỗi phần tổng.
+                bool hasDetailRows = false;
+                foreach (DataRow dataRow in dt.Rows)
+                {
+                    if (!String.Equals(Convert.ToString(dataRow["sochungtu"]), "9999", StringComparison.Ordinal))
+                    {
+                        hasDetailRows = true;
+                        break;
+                    }
+                }
+
+                if (hasDetailRows)
                 {
                     HSSFWorkbook hssfworkbook = this.CreateWorkBookPO(dt);
                     String saveAsFileName = String.Format("PackingList-{0}.xls", DateTime.Now);
@@ -318,7 +341,7 @@ public partial class PrintControllers_PackingList_Default : System.Web.UI.Page
                 }
                 else
                 {
-                    Response.Write("<h3>Đơn hàng không có dữ liệu</h3>");
+                    Response.Write("<h3>P/O chưa có dòng hàng để in Packing List.</h3>");
                 }
             }
         }
@@ -393,7 +416,28 @@ public partial class PrintControllers_PackingList_Default : System.Web.UI.Page
             s1.AddMergedRegion(new CellRangeAddress(row, row, 5, 7));
 
             if (i == 1)
-                s1.GetRow(row).CreateCell(5).SetCellValue(DateTime.Parse(dt.Rows[0][b_value[i]].ToString()).ToString("dd/MM/yyyy"));
+            {
+                // Ngày có thể rỗng nếu truy vấn không trả về P/O hợp lệ. Không để một ô ngày
+                // lỗi làm toàn bộ quá trình xuất Packing List thất bại.
+                object ngayLapValue = dt.Rows[0][b_value[i]];
+                DateTime ngayLap;
+                string ngayLapText = ngayLapValue == null || ngayLapValue == DBNull.Value
+                    ? String.Empty
+                    : Convert.ToString(ngayLapValue);
+
+                if (ngayLapValue is DateTime)
+                {
+                    s1.GetRow(row).CreateCell(5).SetCellValue(((DateTime)ngayLapValue).ToString("dd/MM/yyyy"));
+                }
+                else if (DateTime.TryParse(ngayLapText, out ngayLap))
+                {
+                    s1.GetRow(row).CreateCell(5).SetCellValue(ngayLap.ToString("dd/MM/yyyy"));
+                }
+                else
+                {
+                    s1.GetRow(row).CreateCell(5).SetCellValue(String.Empty);
+                }
+            }
             else if (b_value[i] != "")
                 s1.GetRow(row).CreateCell(5).SetCellValue(dt.Rows[0][b_value[i]].ToString());
             else
@@ -621,10 +665,12 @@ public partial class PrintControllers_PackingList_Default : System.Web.UI.Page
         //tru so dong du
         row--;
         // tap hop 
-        string numbel_total = n_total.Substring(0, n_total.Length - 3), get_locate_sokien = "", get_locate_soluong = "", get_locate_thanhtien = "", get_locate_cbm = "", get_locate_nw = "", get_locate_gw = "";
-        string[] locate_total = l_total.Split(',');
-        string[] locate_cbm = l_cbm.Split(',');
-        for (int i = 0; i < locate_total.Count() - 1; i++)
+        string numbel_total = n_total.TrimEnd(' ', '+');
+        string get_locate_sokien = "", get_locate_soluong = "", get_locate_thanhtien = "", get_locate_cbm = "", get_locate_nw = "", get_locate_gw = "";
+        string[] locate_total = l_total.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+        string[] locate_cbm = l_cbm.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+        int totalGroupCount = Math.Min(locate_total.Length, locate_cbm.Length);
+        for (int i = 0; i < totalGroupCount; i++)
         {
             get_locate_sokien += "F" + locate_total[i] + "+";
             get_locate_soluong += "G" + locate_total[i] + "+";
@@ -633,12 +679,18 @@ public partial class PrintControllers_PackingList_Default : System.Web.UI.Page
             get_locate_gw += "J" + locate_cbm[i] + "+";
         }
         //
-        string new_get_locate_soluong = get_locate_soluong.Substring(0, get_locate_soluong.Length - 1);
-        string new_get_locate_sokien = get_locate_sokien.Substring(0, get_locate_sokien.Length - 1);
-        //
-        string new_get_locate_cbm = get_locate_cbm.Substring(0, get_locate_cbm.Length - 1);
-        string new_get_locate_nw = get_locate_nw.Substring(0, get_locate_nw.Length - 1);
-        string new_get_locate_gw = get_locate_gw.Substring(0, get_locate_gw.Length - 1);
+        string new_get_locate_soluong = get_locate_soluong.TrimEnd('+');
+        string new_get_locate_sokien = get_locate_sokien.TrimEnd('+');
+        string new_get_locate_cbm = get_locate_cbm.TrimEnd('+');
+        string new_get_locate_nw = get_locate_nw.TrimEnd('+');
+        string new_get_locate_gw = get_locate_gw.TrimEnd('+');
+
+        if (String.IsNullOrEmpty(numbel_total)) numbel_total = "0";
+        if (String.IsNullOrEmpty(new_get_locate_sokien)) new_get_locate_sokien = "0";
+        if (String.IsNullOrEmpty(new_get_locate_soluong)) new_get_locate_soluong = "0";
+        if (String.IsNullOrEmpty(new_get_locate_nw)) new_get_locate_nw = "0";
+        if (String.IsNullOrEmpty(new_get_locate_gw)) new_get_locate_gw = "0";
+        if (String.IsNullOrEmpty(new_get_locate_cbm)) new_get_locate_cbm = "0";
         //start tong cong total
         s1.CreateRow(row).CreateCell(2).SetCellValue("Total(" + numbel_total + "):");
         s1.GetRow(row).CreateCell(5).CellFormula = String.Format(new_get_locate_sokien);

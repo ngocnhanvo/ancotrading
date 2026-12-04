@@ -381,6 +381,7 @@
       <Column Name="md_doitackinhdoanh_id" Type="System.String" DbType="NVarChar(32)" CanBeNull="true" />
       <Column Name="isgui_hdlh" Type="System.Boolean" DbType="Bit" CanBeNull="true" />
       <Column Name="hangiaohang_po" Type="System.DateTime" DbType="DateTime" CanBeNull="true" />
+      <Column Name="ngayxonghang_dieuchinh" Type="System.DateTime" DbType="DateTime" CanBeNull="true" />
       <Column Name="nguoi_phutrach" Type="System.String" DbType="NVarChar(32)" CanBeNull="true" />
       <Column Name="nguoi_dathang" Type="System.String" DbType="NVarChar(32)" CanBeNull="true" />
       <Column Name="huongdanlamhang" Type="System.String" DbType="NVarChar(MAX)" CanBeNull="true" />
@@ -796,6 +797,7 @@
       <Column Name="ngayxacnhanbaobi" Type="System.DateTime" DbType="DateTime" CanBeNull="true" />
       <Column Name="ngaykiemhang" Type="System.DateTime" DbType="DateTime" CanBeNull="true" />
       <Column Name="ngayxuathang" Type="System.DateTime" DbType="DateTime" CanBeNull="true" />
+      <Column Name="ngayBHXN" Type="System.DateTime" DbType="DateTime" CanBeNull="true" />
       <Column Name="thang" Type="System.Int32" DbType="Int" CanBeNull="true" />
       <Column Name="nam" Type="System.Int32" DbType="Int" CanBeNull="true" />
       <Column Name="md_trangthai_id" Type="System.String" DbType="NVarChar(32)" CanBeNull="true" />
@@ -813,6 +815,9 @@
       <Column Name="ngaykhachkiem" Type="System.DateTime" DbType="DateTime" CanBeNull="true" />
       <Column Name="khongkhachkiem" Type="System.Boolean" DbType="Bit" CanBeNull="true" />
       <Column Name="nhanvienct" Type="System.String" DbType="NVarChar(MAX)" CanBeNull="true" />
+      <Column Name="xuong_kiem_final" Type="System.Boolean" DbType="Bit" CanBeNull="true" />
+      <Column Name="ngayxuongkiem_final" Type="System.DateTime" DbType="DateTime" CanBeNull="true" />
+      <Column Name="ketquaxuongkiem_final" Type="System.String" DbType="NVarChar(MAX)" CanBeNull="true" />
     </Type>
   </Table>
   <Table Name="dbo.c_lichsubooknangluc" Member="c_lichsubooknanglucs">

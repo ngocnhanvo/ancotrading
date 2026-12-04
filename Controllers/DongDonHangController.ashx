@@ -476,15 +476,6 @@ var giaSP = db.md_giasanphams
             jqGridHelper.Utils.writeResult(0, "Không có thông tin của sản phẩm.!");
         }
 
-        string phi = context.Request.Form["phi"];
-        var phiVal = decimal.Parse(string.IsNullOrEmpty(phi) ? "0" : phi);
-
-        if(phiVal < 0)
-        {
-            next = false;
-            jqGridHelper.Utils.writeResult(0, "Phí phải lớn hơn hoặc bằng 0.!");
-        }
-
         if (donhang.isdonhangtmp != null)
         {
             if (donhang.isdonhangtmp.Value)
@@ -548,7 +539,8 @@ var giaSP = db.md_giasanphams
                 mnu = Public.DiscountHehangValue(donhang.discount_hehang_value, mnu, db);
             }
 
-            //mnu.phi = phiVal;
+            mnu.phi = context.Request.Form["phi"].ToNullableDecimal();
+            mnu.phitru = context.Request.Form["phitru"].ToNullableDecimal();
             mnu.soluong = decimal.Parse(context.Request.Form["soluong"]);
             mnu.soluong_conlai = decimal.Parse(context.Request.Form["soluong"]);
             mnu.soluong_daxuat = 0;

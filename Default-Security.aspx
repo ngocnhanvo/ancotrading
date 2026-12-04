@@ -274,38 +274,38 @@
 <script type="text/javascript" src="jQuery/FancyBox/helpers/jquery.fancybox-media.js"></script>
 
 <SCRIPT type="text/javascript">
-	var username_public = "<%=manv%>";
+    var username_public = "<%=manv%>";
     // function show message dialog
-	function showMsgDialog(data, dt_type) {
-		if (dt_type) {
+    function showMsgDialog(data, dt_type) {
+        if (dt_type) {
             const type = eval($(data).find('type').text());
             const message = $(data).find('message').text();
-			if (type == 0) {
+            if (type == 0) {
                 return `<div style='color:red' error>${message}</div>`;
             } else {
                 return `<div style='color:blue'>${message}</div>`;
             }
-		}
-		else {
+        }
+        else {
             const type = eval($(data.responseText).find('type').text());
             const message = $(data.responseText).find('message').text();
-			if (type == 0) {
-				return [false, message];
-			} else {
-				return [true, message];
-			}
-		}
+            if (type == 0) {
+                return [false, message];
+            } else {
+                return [true, message];
+            }
+        }
     }
-    
-    $(document).ready(function() {
-        
-        
+
+    $(document).ready(function () {
+
+
 
         $('#ribbon div.tab-content').hide();
         $('#ribbon div.tab-content:first').show();
         $('#ribbon ul.tab-navigation li:first').addClass('active');
 
-        $('#ribbon ul.tab-navigation li a').click(function() {
+        $('#ribbon ul.tab-navigation li a').click(function () {
             $('#ribbon ul.tab-navigation li').removeClass('active');
             $(this).parent().addClass('active');
             var currentTab = $(this).attr('href');
@@ -314,19 +314,19 @@
             return false;
         });
 
-        $(".items").hover(function() {
+        $(".items").hover(function () {
             $(this).addClass("items-hover");
             $(this).find("span").css({
                 color: 'white'
             });
         },
 
-		function() {
-		    $(this).removeClass("items-hover");
-		    $(this).find("span").css({
-		        color: 'white'
-		    });
-		});
+            function () {
+                $(this).removeClass("items-hover");
+                $(this).find("span").css({
+                    color: 'white'
+                });
+            });
     });
 
     var pageLayout, tabsLayout, $Tabs;
@@ -337,112 +337,112 @@
     };
 
     $(document)
-			.ready(
-					function() {
-					    pageLayout = $('body').layout({
-					        resizable: false,
-					        closable: false,
-					        center__paneSelector: "#tabs-main",
-					        north: {
-					            size: 92,
-					            slidable: false,
-					            resizable: false,
-					            spacing_open: 0
-					        },
-					        south: {
-					            size: 24,
-					            slidable: false,
-					            resizable: false,
-					            spacing_open: 0
-					        }
-					    }); //
+        .ready(
+            function () {
+                pageLayout = $('body').layout({
+                    resizable: false,
+                    closable: false,
+                    center__paneSelector: "#tabs-main",
+                    north: {
+                        size: 92,
+                        slidable: false,
+                        resizable: false,
+                        spacing_open: 0
+                    },
+                    south: {
+                        size: 24,
+                        slidable: false,
+                        resizable: false,
+                        spacing_open: 0
+                    }
+                }); //
 
-					    // init the Tabs-Wrapper layout inside the center-pane of the pageLayout
-					    tabsLayout = pageLayout.panes.center
-								.layout({
-								    resizable: false,
-								    closable: false,
-								    spacing_open: 0,
-								    north__paneSelector: "#tab_buttons" // tab-buttons
-									,
-								    center__paneSelector: "#tab_panels" // tab-panels-wrapper
-									,
-								    center__onresize: $.layout.callbacks.resizeTabLayout
-								    // resize 'visible tab layout' if pane resizes
-								});
-					    $Tabs = $("#tabs-main")
-								.tabs(
-										{
-										    //	load Ajax tabs only once - when it is created
-										    cache: true
+                // init the Tabs-Wrapper layout inside the center-pane of the pageLayout
+                tabsLayout = pageLayout.panes.center
+                    .layout({
+                        resizable: false,
+                        closable: false,
+                        spacing_open: 0,
+                        north__paneSelector: "#tab_buttons" // tab-buttons
+                        ,
+                        center__paneSelector: "#tab_panels" // tab-panels-wrapper
+                        ,
+                        center__onresize: $.layout.callbacks.resizeTabLayout
+                        // resize 'visible tab layout' if pane resizes
+                    });
+                $Tabs = $("#tabs-main")
+                    .tabs(
+                        {
+                            //	load Ajax tabs only once - when it is created
+                            cache: true
 
-										    //	use a tab-button template so we can add a close (X) button/icon
-											,
-										    tabTemplate: '<LI style="position:relative;padding-right:10px"><A href="#{href}" rel="#{href}">#{label}  <SPAN style="position:absolute; top:3px; right:10px;" class="ui-icon ui-icon-close"></SPAN></A></LI>'
-										    //	use a tab-template template so we can add our own class, and hide it temporarily
-											,
-										    panelTemplate: '<DIV class="tab-panel"></DIV>',
-										    idPrefix: "tab_panel_" // prefix for auto-generated ID for panel - eg: "tab_panel_3"
+                            //	use a tab-button template so we can add a close (X) button/icon
+                            ,
+                            tabTemplate: '<LI style="position:relative;padding-right:10px"><A href="#{href}" rel="#{href}">#{label}  <SPAN style="position:absolute; top:3px; right:10px;" class="ui-icon ui-icon-close"></SPAN></A></LI>'
+                            //	use a tab-template template so we can add our own class, and hide it temporarily
+                            ,
+                            panelTemplate: '<DIV class="tab-panel"></DIV>',
+                            idPrefix: "tab_panel_" // prefix for auto-generated ID for panel - eg: "tab_panel_3"
 
-										    //	load() runs after widget finishes loading Ajax content into a tab
-											,
-										    load: function(evt, ui) {
-										        var $panel = $(ui.panel), $tab = $(ui.tab)
-										        //	get 'first element' of the injected content - used to store 'data'
-												, $child = $panel
-														.children(":first");
+                            //	load() runs after widget finishes loading Ajax content into a tab
+                            ,
+                            load: function (evt, ui) {
+                                var $panel = $(ui.panel), $tab = $(ui.tab)
+                                    //	get 'first element' of the injected content - used to store 'data'
+                                    , $child = $panel
+                                        .children(":first");
 
-										        //	look for layout-options data on the *first element* of the injected content
-										        //	this trick could also be used to trigger initialization of other widgets, like tabs or accordions
-										        var options = $child
-														.data("layout_options"); // eg: "tabLayoutOptions"
-										        if ($.type(options) === "string")
-										            options = window[options];
-										        // if layout options found, then init the layout with these options
-										        if (options)
-										            $panel.layout(options);
-										    },
-										    add: function(evt, ui) {
-										        var $panel = $(ui.panel), $tab = $(ui.tab);
+                                //	look for layout-options data on the *first element* of the injected content
+                                //	this trick could also be used to trigger initialization of other widgets, like tabs or accordions
+                                var options = $child
+                                    .data("layout_options"); // eg: "tabLayoutOptions"
+                                if ($.type(options) === "string")
+                                    options = window[options];
+                                // if layout options found, then init the layout with these options
+                                if (options)
+                                    $panel.layout(options);
+                            },
+                            add: function (evt, ui) {
+                                var $panel = $(ui.panel), $tab = $(ui.tab);
 
-										        $tab.closest("ul").siblings(
-														"div.ui-tabs-panel")
-														.remove();
-										        $tab
-														.find(".ui-icon-close")
-														.click(remove_tab)
-														.attr("title",
-																"Close This Tab");
-										        $Tabs.tabs("select", ui.index);
-										    }
+                                $tab.closest("ul").siblings(
+                                    "div.ui-tabs-panel")
+                                    .remove();
+                                $tab
+                                    .find(".ui-icon-close")
+                                    .click(remove_tab)
+                                    .attr("title",
+                                        "Close This Tab");
+                                $Tabs.tabs("select", ui.index);
+                            }
 
-										    //	remove() runs after widget removes a tab
-											,
-										    remove: function(evt, ui) {
-										        // resize tabs-layout in case tabs no longer wrapped to another line
-										        $Tabs.layout().resizeAll();
-										    }
+                            //	remove() runs after widget removes a tab
+                            ,
+                            remove: function (evt, ui) {
+                                // resize tabs-layout in case tabs no longer wrapped to another line
+                                $Tabs.layout().resizeAll();
+                            }
 
-										    //	create() runs after widget is created and the first tab is shown
-											,
-										    create: function(evt, ui) {
-										        // create the layout inside the first tab
-										        $("#first_panel").layout(
-														tabLayoutOptions);
-										    }
-										    , select: function(event, ui) {
-										        $(ui.panel).css({ 'display': 'block' });
-										    }
-										});
+                            //	create() runs after widget is created and the first tab is shown
+                            ,
+                            create: function (evt, ui) {
+                                // create the layout inside the first tab
+                                $("#first_panel").layout(
+                                    tabLayoutOptions);
+                            }
+                            , select: function (event, ui) {
+                                $(ui.panel).css({ 'display': 'block' });
+                            }
+                        });
 
-					    // resize the tabsLayout after creating the tabs to fit the tabs precisely
-					    tabsLayout.resizeAll();
-					});
+                // resize the tabsLayout after creating the tabs to fit the tabs precisely
+                tabsLayout.resizeAll();
+            });
 
     // onClick event of the Add New Tab button
     function add_tab(name, url) {
         var check = false;
-        $.each($("#tabs-main ul.ui-tabs-nav li a"), function(index, item) {
+        $.each($("#tabs-main ul.ui-tabs-nav li a"), function (index, item) {
             if ($(item).attr("rel") == url) {
                 $("#tabs-main").tabs("select", index);
                 check = true;
@@ -462,35 +462,35 @@
         $Tabs.tabs("remove", idx);
         // }
     };
-	
-	function ip_fd() {
-		return '<b style="color:red">(*)</b>';
-	}
-	function chk_spec(str, field){
-		var chk = !/[@~`!#$%\^&*+=\_\[\]\\';,./{}|\\":<>()\?]/g.test(str);
-		if(chk == false) {
-			return field + ' không thể có kí tự đặc biệt.';
-		}
-		else {
-			return '';
-		}
-	}
-	
-	function get_today(){
-		var today = new Date();
-		var dd = today.getDate();
-		var mm = today.getMonth()+1; //January is 0!
 
-		var yyyy = today.getFullYear();
-		if(dd<10){
-			dd='0'+dd;
-		} 
-		if(mm<10){
-			mm='0'+mm;
-		} 
-		var today = dd+'/'+mm+'/'+yyyy;
-		return today;
-	}
+    function ip_fd() {
+        return '<b style="color:red">(*)</b>';
+    }
+    function chk_spec(str, field) {
+        var chk = !/[@~`!#$%\^&*+=\_\[\]\\';,./{}|\\":<>()\?]/g.test(str);
+        if (chk == false) {
+            return field + ' không thể có kí tự đặc biệt.';
+        }
+        else {
+            return '';
+        }
+    }
+
+    function get_today() {
+        var today = new Date();
+        var dd = today.getDate();
+        var mm = today.getMonth() + 1; //January is 0!
+
+        var yyyy = today.getFullYear();
+        if (dd < 10) {
+            dd = '0' + dd;
+        }
+        if (mm < 10) {
+            mm = '0' + mm;
+        }
+        var today = dd + '/' + mm + '/' + yyyy;
+        return today;
+    }
 </SCRIPT>
 <style type="text/css">
     #page_header, #tabs-main,  #tab_buttons, #tab_panels, .tab-panel 
@@ -1130,72 +1130,72 @@
 		chietxuatCNSP = '<%=chietxuatCNSP%>';
 		chietxuatDeTai = '<%=chietxuatDeTai%>';
 		chietxuatMauSac = '<%=chietxuatMauSac%>';
-	    selectHinhThucBan = ':;Bán đại trà:Bán đại trà;Độc quyền:Độc quyền;Quản lý ngoài:Quản lý ngoài;Bán thử nghiệm:Bán thử nghiệm';
+        selectHinhThucBan = ':;Bán đại trà:Bán đại trà;Độc quyền:Độc quyền;Quản lý ngoài:Quản lý ngoài;Bán thử nghiệm:Bán thử nghiệm';
 
-	    var createRightPanel = function (id) {
-	        let menu = $('#gbox_' + id + ' .ui-jqgrid-bdiv');
+        var createRightPanel = function (id) {
+            let menu = $('#gbox_' + id + ' .ui-jqgrid-bdiv');
 
-	        menu.off('contextmenu');
-	        menu.contextmenu(function (event) {
-	            let leftFunc = $('#' + id + '-pager_left');
+            menu.off('contextmenu');
+            menu.contextmenu(function (event) {
+                let leftFunc = $('#' + id + '-pager_left');
                 leftFunc = leftFunc.find('.ui-pg-button:visible');
                 event.preventDefault();
-                
+
                 if (leftFunc.length <= 0)
                     return;
-	            let selRowIds = $('#' + id).jqGrid('getGridParam', 'selarrrow');
+                let selRowIds = $('#' + id).jqGrid('getGridParam', 'selarrrow');
 
-	            if (selRowIds.length <= 1)
+                if (selRowIds.length <= 1)
                     $(event.target).click();
 
-	            $(".custom-menu-vnn").remove();
-	            menu.parent().parent().parent().parent().prepend("<ul class='custom-menu-vnn'></ul>");
-	            
-	            leftFunc.each(function () {
-	                let thisLeftFunc = $(this);
-	                let text = thisLeftFunc.attr('title');
-	                let textIcon = thisLeftFunc.text()
-	                let icon = thisLeftFunc.html().replace(textIcon, '');
-	                if (text) {
-	                    let liAction = $("<li><table><tr><td>" + icon + "</td><td><div style='width:5px'></div></td><td>" + text + "</td><td><div style='width:5px'></div></table></li>").appendTo($('.custom-menu-vnn'));
-	                    liAction.off("click");
-	                    liAction.click(function () {
-	                        thisLeftFunc.click();
-	                        $(".custom-menu-vnn").fadeOut(300);
-	                    });
-	                }
-	            });
+                $(".custom-menu-vnn").remove();
+                menu.parent().parent().parent().parent().prepend("<ul class='custom-menu-vnn'></ul>");
 
-	            let haveScroll = $(".custom-menu-vnn").height() < $(".custom-menu-vnn").scrollHeight;
-	            let footerHeight = $('#lay-footer').height();
-	            let innerHeight = window.innerHeight - footerHeight;
-	            let widthCTMN = $(".custom-menu-vnn").width() + (haveScroll ? 10 : 0);
-	            let maxWidth = event.clientX + widthCTMN;
-	            let maxHeight = event.clientY + $(".custom-menu-vnn").height();
-	            
-	            
-	            let xScreen = maxWidth > menu.width() ? event.clientX - $(".custom-menu-vnn").width() + (menu.width() - event.clientX - 10) : event.clientX;
-	            let yScreen = maxHeight > innerHeight ? event.clientY - $(".custom-menu-vnn").height() + (innerHeight - event.clientY - 10) : event.clientY;
+                leftFunc.each(function () {
+                    let thisLeftFunc = $(this);
+                    let text = thisLeftFunc.attr('title');
+                    let textIcon = thisLeftFunc.text()
+                    let icon = thisLeftFunc.html().replace(textIcon, '');
+                    if (text) {
+                        let liAction = $("<li><table><tr><td>" + icon + "</td><td><div style='width:5px'></div></td><td>" + text + "</td><td><div style='width:5px'></div></table></li>").appendTo($('.custom-menu-vnn'));
+                        liAction.off("click");
+                        liAction.click(function () {
+                            thisLeftFunc.click();
+                            $(".custom-menu-vnn").fadeOut(300);
+                        });
+                    }
+                });
 
-	            $(".custom-menu-vnn").fadeIn(300).css({
-	                top: yScreen + "px",
-	                left: xScreen + "px",
-	                width: widthCTMN
-	            });
-	        });
-	    };
+                let haveScroll = $(".custom-menu-vnn").height() < $(".custom-menu-vnn").scrollHeight;
+                let footerHeight = $('#lay-footer').height();
+                let innerHeight = window.innerHeight - footerHeight;
+                let widthCTMN = $(".custom-menu-vnn").width() + (haveScroll ? 10 : 0);
+                let maxWidth = event.clientX + widthCTMN;
+                let maxHeight = event.clientY + $(".custom-menu-vnn").height();
 
-	    var uuidv4 = function() {
-	        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-	            var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
-	            return v.toString(16);
-	        });
-	    }
+
+                let xScreen = maxWidth > menu.width() ? event.clientX - $(".custom-menu-vnn").width() + (menu.width() - event.clientX - 10) : event.clientX;
+                let yScreen = maxHeight > innerHeight ? event.clientY - $(".custom-menu-vnn").height() + (innerHeight - event.clientY - 10) : event.clientY;
+
+                $(".custom-menu-vnn").fadeIn(300).css({
+                    top: yScreen + "px",
+                    left: xScreen + "px",
+                    width: widthCTMN
+                });
+            });
+        };
+
+        var uuidv4 = function () {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+                var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
 
         $(document).bind("mousedown", function (e) {
-	        if ($(e.target).parents("ul.custom-menu-vnn").length <= 0 & !$(e.target).is("ul.custom-menu-vnn")) {
-	            $(".custom-menu-vnn").fadeOut(300);
-	        }
+            if ($(e.target).parents("ul.custom-menu-vnn").length <= 0 & !$(e.target).is("ul.custom-menu-vnn")) {
+                $(".custom-menu-vnn").fadeOut(300);
+            }
         });
 
         let funcMess = function (event) {
@@ -1215,6 +1215,6 @@
         };
         window.removeEventListener('message', funcMess);
         window.addEventListener('message', funcMess, false);
-	</script>
+    </script>
 </body>
 </html>

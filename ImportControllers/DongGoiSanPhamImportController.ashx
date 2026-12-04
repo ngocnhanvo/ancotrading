@@ -56,8 +56,8 @@ public class DongGoiSanPhamImportController : IHttpHandler
 
                 if (next)
                 {
-                    md_donggoisanpham dgsp = ImportUtils.getDongGoiSanPham(cellMaDG, cellMaHH);
-                    DonGoiSanPhamImport import = new DonGoiSanPhamImport(ImportUtils.getDongGoi(cellMaDG).md_donggoi_id, ImportUtils.getSanPham(cellMaHH).md_sanpham_id, macdinh);
+                    md_donggoisanpham dgsp = ImportUtils.getDongGoiSanPham2(dg.md_donggoi_id, sp.md_sanpham_id);
+                    DonGoiSanPhamImport import = new DonGoiSanPhamImport(dg.md_donggoi_id, sp.md_sanpham_id, macdinh);
                     import.MaSanPham = sp.ma_sanpham;
                     if (dgsp == null)
                     {
@@ -65,7 +65,7 @@ public class DongGoiSanPhamImportController : IHttpHandler
                         msg += String.Format("<div style=\"color:green\">Đã tạo một đóng gói cho sản phẩm!</div>");
                     }
                     else {
-                        import.Update();
+                        import.Update(dgsp);
                         msg += String.Format("<div style=\"color:green\">Cập nhật đóng gói sản phẩm thành công!</div>");
                     }
 
@@ -82,7 +82,7 @@ public class DongGoiSanPhamImportController : IHttpHandler
             }
             catch (Exception ex)
             {
-                context.Response.Write(String.Format("<div style=\"color:red\">Dòng {0} xảy ra lỗi {1}</div>", i + 1, ex.Message));
+                context.Response.Write(String.Format("<div style=\"color:red\">Dòng {0} xảy ra lỗi {1}</div>", i + 1, ex.ToString()));
             }
         }
     }

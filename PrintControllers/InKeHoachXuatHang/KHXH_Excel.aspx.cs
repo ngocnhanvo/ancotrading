@@ -11,6 +11,7 @@ using NPOI.POIFS.FileSystem;
 using NPOI.SS.UserModel;
 using NPOI.SS.Util;
 using System.Data;
+using System.Globalization;
 using HSSFUtils;
 using NPOI.HSSF;
 using NPOI.HSSF.Util;
@@ -23,6 +24,20 @@ using NPOI.HSSF.Record.AutoFilter;
 public partial class PrintControllers_InKeHoachXuatHang_KHXH_Excel : System.Web.UI.Page
 {
     LinqDBDataContext db = new LinqDBDataContext();
+
+    // Chỉ áp dụng cho file Excel Kế hoạch: số 0 và giá trị "Không" được xuất thành ô trống.
+    private static bool IsBlankExportValue(object value)
+    {
+        if (value == null || value == DBNull.Value) return false;
+
+        string text = Convert.ToString(value).Trim();
+        if (String.Equals(text, "Không", StringComparison.OrdinalIgnoreCase)) return true;
+
+        decimal number;
+        return (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out number)
+                || decimal.TryParse(text, NumberStyles.Number, CultureInfo.CurrentCulture, out number))
+            && number == 0;
+    }
     protected void Page_Load(object sender, EventArgs e)
     {
         DateTime dateFrom = DateTime.ParseExact(Request.QueryString["from"], "dd/MM/yyyy", null);
@@ -479,19 +494,29 @@ public partial class PrintControllers_InKeHoachXuatHang_KHXH_Excel : System.Web.
 					}
 					else if(j == 1 | j == 2 | j == 3 | j == 4 | j == 5 | j == 20 | j == 21 | j == 24) {
 						row_cel_detail.CellStyle = borderleft;
-						try { row_cel_detail.SetCellValue(dt.Rows[i][row_detail_value[j]].ToString()); } catch { }
+						try {
+                            object value = dt.Rows[i][row_detail_value[j]];
+                            row_cel_detail.SetCellValue(IsBlankExportValue(value) ? String.Empty : value.ToString());
+                        } catch { }
 					}
 					else if ( j == 6 | j == 7 | j == 22 | j == 23) {
 						row_cel_detail.CellStyle = borderright;
-						row_cel_detail.SetCellType(CellType.Numeric);
 						double dbl_val = 0;
-						try { dbl_val = double.Parse(dt.Rows[i][row_detail_value[j]].ToString()); } catch { }
-						row_cel_detail.SetCellValue(dbl_val);
+						object value = null;
+						try { value = dt.Rows[i][row_detail_value[j]]; } catch { }
+						try { dbl_val = double.Parse(value.ToString()); } catch { }
+						if (IsBlankExportValue(value) || dbl_val == 0) {
+							row_cel_detail.SetCellValue(String.Empty);
+						} else {
+							row_cel_detail.SetCellType(CellType.Numeric);
+							row_cel_detail.SetCellValue(dbl_val);
+						}
 					}
 					else if(j > 0){
 						row_cel_detail.CellStyle = borderWrap;
 						string date_cell = "";
 						try { date_cell = dt.Rows[i][row_detail_value[j]].ToString(); } catch { }
+						if (IsBlankExportValue(date_cell)) date_cell = String.Empty;
 						
 						try { 
 							if(date_cell != "" & date_cell != null) {

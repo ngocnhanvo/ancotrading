@@ -111,6 +111,29 @@ namespace OfficeToPDF
                 }
 
                 var s1 = hssfwb.GetSheetAt(0);
+
+                // Mẫu Book Container cũ ghi "CRD" nhưng đây là ngày hoàn tất hàng
+                // do xưởng cung cấp (trường NXH). Đổi tiêu đề khi xuất để người dùng
+                // nhìn đúng ý nghĩa nghiệp vụ, vẫn giữ nguyên placeholder {NXH}.
+                if (string.Equals(fileNameTemp, "(CT) Book Container.xls", StringComparison.OrdinalIgnoreCase))
+                {
+                    for (int rowIndex = s1.FirstRowNum; rowIndex <= s1.LastRowNum; rowIndex++)
+                    {
+                        var headerRow = s1.GetRow(rowIndex);
+                        if (headerRow == null) continue;
+
+                        for (int cellIndex = headerRow.FirstCellNum; cellIndex < headerRow.LastCellNum; cellIndex++)
+                        {
+                            var headerCell = headerRow.GetCell(cellIndex);
+                            if (headerCell != null && headerCell.CellType == CellType.String &&
+                                string.Equals(headerCell.StringCellValue.Trim(), "CRD:", StringComparison.OrdinalIgnoreCase))
+                            {
+                                headerCell.SetCellValue("CRD:");
+                            }
+                        }
+                    }
+                }
+
 				var nPOIM = new NPOIM(hssfwb, s1);
 				
                 var cellRangeAddressAll = new List<CellRangeAddress>();
@@ -122,9 +145,24 @@ namespace OfficeToPDF
                 var infoExcel = new PrintAnco2.InfoExcel();
 
 
+                // Một số mẫu .xls cũ có thể bị mất vùng in khi được cập nhật.
+                // Không để báo cáo lỗi 500 chỉ vì thiếu Print Area; lấy cột cuối đang dùng làm dự phòng.
                 var area = hssfwb.GetPrintArea(0);
-                var columnText = area.Split(':')[1];
+                var columnText = "";
+                if (!String.IsNullOrWhiteSpace(area) && area.Contains(":"))
+                    columnText = area.Split(':')[1].Replace("$", "").Trim();
+
                 var maxColumn = Array.IndexOf(infoExcel.Alphabet, columnText);
+                if (maxColumn < 0)
+                {
+                    maxColumn = 0;
+                    for (var rowIndex = s1.FirstRowNum; rowIndex <= s1.LastRowNum; rowIndex++)
+                    {
+                        var row = s1.GetRow(rowIndex);
+                        if (row != null)
+                            maxColumn = Math.Max(maxColumn, Math.Max(0, row.LastCellNum - 1));
+                    }
+                }
 
                 lstTextReplace.Add(new AvariablePrj.lstTextReplace()
                 {
@@ -708,10 +746,16 @@ namespace OfficeToPDF
                 var filename = Guid.NewGuid().ToString();
                 filename = System.Text.RegularExpressions.Regex.Replace(filename, @"[^0-9a-zA-Z]+", "-");
                 var urlExcel = ExcuteSignalRStatic.mapPathSignalR(string.Format("~/FileUpload/{0}.xls", filename));
-                var xfile = new FileStream(urlExcel, FileMode.Create, FileAccess.ReadWrite);
-                hssfwb.Write(xfile);
-                xfile.Close();
-                xfile.Dispose();
+                // Thư mục xuất file có thể chưa tồn tại khi triển khai mới hoặc sau khi dọn dữ liệu.
+                // Tạo trước khi mở FileStream để mọi báo cáo Excel (bao gồm Book Container) đều xuất được.
+                var excelDirectory = Path.GetDirectoryName(urlExcel);
+                if (!String.IsNullOrWhiteSpace(excelDirectory) && !Directory.Exists(excelDirectory))
+                    Directory.CreateDirectory(excelDirectory);
+
+                using (var xfile = new FileStream(urlExcel, FileMode.Create, FileAccess.ReadWrite))
+                {
+                    hssfwb.Write(xfile);
+                }
 
                 var skipInter = viewer.Attributes != null ? viewer.Attributes["skipInterop"] == "1" : false;
                 var urlPDF = urlExcel.Substring(0, urlExcel.LastIndexOf(".") + 1) + "pdf";
@@ -752,6 +796,9 @@ namespace OfficeToPDF
                             if (compineF.GetValueOrDefault(false))
                             {
                                 var link = ExcuteSignalRStatic.mapPathSignalR(string.Format("~/FileUpload/Compine/{0}.xls", Guid.NewGuid().ToString()));
+                                var combineDirectory = Path.GetDirectoryName(link);
+                                if (!String.IsNullOrWhiteSpace(combineDirectory) && !Directory.Exists(combineDirectory))
+                                    Directory.CreateDirectory(combineDirectory);
                                 File.Move(urlExcel, link);
                                 var dic = new Dictionary<string, string>();
                                 dic["link"] = link;

@@ -4,9 +4,163 @@
 <%@ Register Src="~/Views/po/cacdongpo.ascx" TagName="ddh" TagPrefix="detail" %>
 <%@ Register Src="~/Views/po/khoanphilienquan.ascx" TagName="plq" TagPrefix="detail" %>
 
+
+<style type="text/css">
+    /* PO sắp đến hoặc đã quá Shipment Time */
+    #grid_ds_po tr.po-canhbao-shipment > td {
+        background-color: #f4a6a6 !important;
+        color: #7a0000 !important;
+        font-weight: 600;
+    }
+
+    /* Khi người dùng click chọn dòng cảnh báo */
+    #grid_ds_po tr.po-canhbao-shipment.ui-state-highlight > td {
+        background-color: #e57373 !important;
+        color: #5f0000 !important;
+        font-weight: 700;
+    }
+</style>
+
 <script>
     var id_inc_po = '';
     var nvcts_po = <%=nvctsStr%>;
+
+
+
+    // Chuyển ngày dd/MM/yyyy thành kiểu Date
+    function parseNgayVietNamPO(value) {
+        value = $('<div/>')
+            .html(value || '')
+            .text()
+            .trim();
+
+        if (!value) {
+            return null;
+        }
+
+        var parts = value.split('/');
+
+        if (parts.length !== 3) {
+            return null;
+        }
+
+        var ngay = parseInt(parts[0], 10);
+        var thang = parseInt(parts[1], 10);
+        var nam = parseInt(parts[2], 10);
+
+        if (
+            isNaN(ngay) ||
+            isNaN(thang) ||
+            isNaN(nam)
+        ) {
+            return null;
+        }
+
+        var result = new Date(
+            nam,
+            thang - 1,
+            ngay
+        );
+
+        result.setHours(0, 0, 0, 0);
+
+        // Kiểm tra ngày hợp lệ
+        if (
+            result.getFullYear() !== nam ||
+            result.getMonth() !== thang - 1 ||
+            result.getDate() !== ngay
+        ) {
+            return null;
+        }
+
+        return result;
+    }
+
+
+    // Tô màu các PO có Shipment Time cần cảnh báo
+    function toMauCanhBaoShipmentTimePO() {
+        var grid = $('#grid_ds_po');
+
+        var rowIds = grid.jqGrid(
+            'getDataIDs'
+        );
+
+        // Ngày hiện tại
+        var ngayCanhBao = new Date();
+
+        ngayCanhBao.setHours(
+            0,
+            0,
+            0,
+            0
+        );
+
+        // Ngày hiện tại + 30 ngày
+        ngayCanhBao.setDate(
+            ngayCanhBao.getDate() + 30
+        );
+
+        for (var i = 0; i < rowIds.length; i++) {
+            var rowId = rowIds[i];
+
+            var row = grid.jqGrid(
+                'getRowData',
+                rowId
+            );
+
+            var rowElement = grid.find(
+                '#' + $.jgrid.jqID(rowId)
+            );
+
+            // Xóa màu cũ trước khi kiểm tra lại
+            rowElement.removeClass(
+                'po-canhbao-shipment'
+            );
+
+            // Formatter có thể trả HTML nên phải lấy nội dung text
+            var trangThaiChungTu = $('<div/>')
+                .html(row.trangthaict || '')
+                .text()
+                .trim()
+                .toUpperCase();
+
+            // Không áp dụng cho Đã gửi hoặc Đã nhận
+            var daGuiHoacDaNhan =
+                trangThaiChungTu === 'DAGUI' ||
+                trangThaiChungTu === 'DAHIEULUC' ||
+                trangThaiChungTu.indexOf('ĐÃ GỬI') >= 0 ||
+                trangThaiChungTu.indexOf('ĐÃ NHẬN') >= 0;
+
+            if (daGuiHoacDaNhan) {
+                continue;
+            }
+
+            var shipmentTime = parseNgayVietNamPO(
+                row.shipmenttime
+            );
+
+            if (shipmentTime === null) {
+                continue;
+            }
+
+            // Ngày hiện tại + 30 ngày > Shipment Time
+            if (
+                ngayCanhBao.getTime() >
+                shipmentTime.getTime()
+            ) {
+                rowElement.addClass(
+                    'po-canhbao-shipment'
+                );
+            }
+        }
+    }
+
+
+
+
+
+
+
 
     $(function () {
         $('#lay-center-po').parent().layout({
@@ -39,6 +193,29 @@
 
         $('#tabs-donhang-details').tabs();
     });
+
+    function capNhatChoXuatPO(formid) {
+        var grid = $('#grid_ds_po');
+        var selectedRowId = grid.jqGrid('getGridParam', 'selrow');
+        var statusValue = selectedRowId ? grid.jqGrid('getCell', selectedRowId, 'md_trangthai_id') : '';
+        var iconMatch = String(statusValue || '').match(/\/([^\/?]+)\.png(?:[\?\"'])?/i);
+        if (iconMatch && iconMatch[1]) statusValue = iconMatch[1];
+        statusValue = $.trim(String(statusValue || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, '')).toUpperCase();
+        var isHieuLuc = statusValue === 'HIEULUC';
+        var checkbox = $('#cho_xuat', formid);
+        var ngayBHXN = $('#ngayBHXN', formid);
+        var ngayBHXNRow = $('#tr_ngayBHXN', formid);
+
+        function refresh() {
+            var checked = checkbox.prop('checked') === true;
+            ngayBHXNRow.toggle(checked || (!isHieuLuc && $.trim(ngayBHXN.val()) !== ''));
+            ngayBHXN.prop('disabled', !isHieuLuc || !checked);
+            if (!checked && isHieuLuc) ngayBHXN.val('');
+        }
+
+        checkbox.prop('disabled', !isHieuLuc).off('change.choXuat').on('change.choXuat', refresh);
+        refresh();
+    }
 
     function createOnchange() {
         var frm = "#FrmGrid_grid_ds_po";
@@ -891,6 +1068,8 @@
         }
     }
 </script>
+
+
 <DIV class="ui-layout-center ui-widget-content" id="lay-center-po" style="padding:0;">
 <uc1:jqGrid  ID="grid_ds_po"
             FuncViewCapacity = "viewCapacity"
@@ -1681,18 +1860,32 @@
                 , editable: true
                 , align: 'center'
                 , formoptions: { colpos: 1, rowpos: 31 }
-                , editoptions: { dataInit : function (elem) { $(elem).datepicker({ changeMonth: true, changeYear: true, dateFormat: 'dd/mm/yy' }); }, defaultValue: function(){ var currentTime = new Date(); if (currentTime) {  currentTime.setDate(currentTime.getDate() + 7) }; var month = parseInt(currentTime.getMonth() + 1);     month = month &lt;= 9 ? '0' + month : month; var day = currentTime.getDate(); day = day &lt;= 9 ? '0'+ day : day; var year = currentTime.getFullYear(); return day + '/' + month + '/' + year; } }
+                , editoptions: { dataInit : function (elem) { $(elem).datepicker({ changeMonth: true, changeYear: true, dateFormat: 'dd/mm/yy' }); } }
+            },
+            {
+                fixed: true, name: 'cho_xuat'
+                , label: 'Cho xuất'
+                , index: 'dh.ngayBHXN'
+                , width: 75
+                , hidden: true
+                , editrules: { edithidden: true }
+                , editable: true
+                , align: 'center'
+                , edittype: 'checkbox'
+                , editoptions: { value: 'True:False', defaultValue: 'False' }
+                , formatter: 'checkbox'
+                , formoptions: { colpos: 1, rowpos: 32 }
             },
             {
                 fixed: true, name: 'ngayBHXN'
-                , label: 'Ngày BHXNXH'
+                , label: 'Ngày bán hàng XNXH'
                 , index: 'dh.ngayBHXN'
                 , width: 110
                 , hidden: false
-                , editable: false
+                , editable: true
                 , align: 'center'
-                , formoptions: { colpos: 1, rowpos: 32 }
-                , editoptions: { dataInit : function (elem) { $(elem).datepicker({ changeMonth: true, changeYear: true, dateFormat: 'dd/mm/yy' }); }, defaultValue: function(){ var currentTime = new Date(); if (currentTime) {  currentTime.setDate(currentTime.getDate() + 7) }; var month = parseInt(currentTime.getMonth() + 1);     month = month &lt;= 9 ? '0' + month : month; var day = currentTime.getDate(); day = day &lt;= 9 ? '0'+ day : day; var year = currentTime.getFullYear(); return day + '/' + month + '/' + year; } }
+                , formoptions: { colpos: 1, rowpos: 33 }
+                , editoptions: { dataInit : function (elem) { $(elem).datepicker({ changeMonth: true, changeYear: true, dateFormat: 'dd/mm/yy' }); } }
             },
             {
                 fixed: true, name: 'nhanvienCT'
@@ -1703,11 +1896,15 @@
                 , editable: true
                 , align: 'center'
                 , edittype: 'select'
-                , formoptions: { colpos: 1, rowpos: 33 }
+                , formoptions: { colpos: 1, rowpos: 34 }
                 , editoptions: { value: nvcts_po }
             }
             ]"
-            GridComplete = "var o = $(this).parent().parent().parent().parent().parent(); $(this).setGridHeight($(o).height()-90);"
+            GridComplete = "var o = $(this).parent().parent().parent().parent().parent();
+            $(this).setGridHeight(
+                    $(o).height() - 90
+                );
+            toMauCanhBaoShipmentTimePO();"
 
             FilterToolbar = "true"
             Height = "420"
@@ -1760,6 +1957,7 @@
                     disableSelOption('#md_cangbien_id', frmID, false);
                     disableSelOption('#phienbangiacu', frmID, false);
                     $('#discount_hehang').prop('disabled', true);
+                    $('#tr_cho_xuat, #tr_ngayBHXN', formid).hide();
                 }
                 , errorTextFormat:function(data) { 
                     return 'Lỗi: ' + data.responseText 
@@ -1781,6 +1979,7 @@
                     ShowPBGCu_grid_ds_po(frmID, 'edit');
                     disableSelOption('#md_cangbien_id', frmID, true);
                     disableSelOption('#phienbangiacu', frmID, true);
+                    capNhatChoXuatPO(formid);
                 }, 
                 beforeSubmit:function(postdata, formid) {
                     let json = [];
@@ -2202,11 +2401,17 @@
 
                                 let laNhieuDonRiengLe = $('#loaichuyen_po').val() == 'NhieuDonRiengLe';
 
-                                let slcont20 = laNhieuDonRiengLe ? '' : Number($('#slcont20_po').val());
-                                let slcont40 = laNhieuDonRiengLe ? '' : Number($('#slcont40_po').val());
-                                let slcont40hc = laNhieuDonRiengLe ? '' : Number($('#slcont40hc_po').val());
-                                let slcont45 = laNhieuDonRiengLe ? '' : Number($('#slcont45_po').val());
-                                let slcontLCL = laNhieuDonRiengLe ? '' : Number($('#slcontLCL_po').val());
+                                // Giữ nguyên chuỗi rỗng khi người dùng chưa nhập.
+                                // Server cần phân biệt ô trống với số 0 để áp dụng quy tắc cho cả bộ năm ô cont.
+                                let getContValue = function (selector) {
+                                    let value = $(selector).val();
+                                    return value === undefined || $.trim(value) === '' ? '' : value;
+                                };
+                                let slcont20 = laNhieuDonRiengLe ? '' : getContValue('#slcont20_po');
+                                let slcont40 = laNhieuDonRiengLe ? '' : getContValue('#slcont40_po');
+                                let slcont40hc = laNhieuDonRiengLe ? '' : getContValue('#slcont40hc_po');
+                                let slcont45 = laNhieuDonRiengLe ? '' : getContValue('#slcont45_po');
+                                let slcontLCL = laNhieuDonRiengLe ? '' : getContValue('#slcontLCL_po');
                                 //let slcont20 = Number($('#slcont20_po').val());
                                 //let slcont40 = Number($('#slcont40_po').val());
                                 //let slcont40hc = Number($('#slcont40hc_po').val());
@@ -2239,11 +2444,11 @@
                                 if (laChuyenXuatNhieuLan) {
                                     for (let lan = 1; lan <= soLanChuyenXuat; lan++) {
                                         data.append('dhut_po_lan_' + lan, $('#dhut_po_lan_' + lan).val());
-                                        data.append('slcont20_lan_' + lan, Number($('#slcont20_po_lan_' + lan).val()));
-                                        data.append('slcont40_lan_' + lan, Number($('#slcont40_po_lan_' + lan).val()));
-                                        data.append('slcont40hc_lan_' + lan, Number($('#slcont40hc_po_lan_' + lan).val()));
-                                        data.append('slcont45_lan_' + lan, Number($('#slcont45_po_lan_' + lan).val()));
-                                        data.append('slcontLCL_lan_' + lan, Number($('#slcontLCL_po_lan_' + lan).val()));
+                                        data.append('slcont20_lan_' + lan, getContValue('#slcont20_po_lan_' + lan));
+                                        data.append('slcont40_lan_' + lan, getContValue('#slcont40_po_lan_' + lan));
+                                        data.append('slcont40hc_lan_' + lan, getContValue('#slcont40hc_po_lan_' + lan));
+                                        data.append('slcont45_lan_' + lan, getContValue('#slcont45_po_lan_' + lan));
+                                        data.append('slcontLCL_lan_' + lan, getContValue('#slcontLCL_po_lan_' + lan));
                                         data.append('nxhdc_po_lan_' + lan, $('#nxhdc_po_lan_' + lan).val());
                                         data.append('ghichu_po_lan_' + lan, $('#ghichu_po_lan_' + lan).val());
 
