@@ -1,0 +1,77 @@
+name: Audit incoming Azure production changes (read only)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/audit-azure-production-inbound.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anco-azure-inbound-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+    steps:
+      - name: Checkout full GitHub history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch Azure production without modifying it
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$AZURE_PAT" ]; then
+            echo "ERROR: Azure PAT is not configured."
+            exit 1
+          fi
+          auth_header="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          git -c "http.extraheader=$auth_header" fetch --quiet --no-tags --depth=300 "$AZURE_URL" master:refs/remotes/azure/master
+          echo "GITHUB_HEAD=$(git rev-parse HEAD)"
+          echo "AZURE_HEAD=$(git rev-parse refs/remotes/azure/master)"
+
+      - name: Inspect production commits and changed files (no writes)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::group::Recent 25 Azure production commits"
+          git log -25 --date=iso-strict --pretty=format:'%h | %aI | %an | %s' refs/remotes/azure/master
+          echo
+          echo "::endgroup::"
+          base="$(git merge-base HEAD refs/remotes/azure/master || true)"
+          echo "MERGE_BASE=${base:-NONE_IN_FETCHED_HISTORY}"
+          if [ -n "$base" ]; then
+            echo "::group::Unique Azure commits after shared base"
+            git log -50 --date=iso-strict --pretty=format:'%h | %aI | %an | %s' "$base"..refs/remotes/azure/master
+            echo
+            echo "::endgroup::"
+            echo "::group::Files changed by Azure since merge base"
+            git diff --name-status "$base" refs/remotes/azure/master | head -300
+            echo "::endgroup::"
+            echo "AZURE_CHANGED_FILES=$(git diff --name-only "$base" refs/remotes/azure/master | wc -l)"
+          fi
+          echo "::group::Recent Azure commits with file names"
+          git log -12 --date=short --format='COMMIT %h %aI %an %s' --name-status refs/remotes/azure/master | head -500
+          echo "::endgroup::"
+          echo "CURRENT_TREE_FILE_DIFFERENCES=$(git diff --name-only HEAD refs/remotes/azure/master | wc -l)"
+          echo "::group::Current GitHub vs Azure tree differing files (first 100)"
+          git diff --name-status HEAD refs/remotes/azure/master | head -100 || true
+          echo "::endgroup::"
+          {
+            echo "## Azure production inbound audit (read only)"
+            echo "GitHub head: \`$(git rev-parse --short=12 HEAD)\`"
+            echo "Azure master: \`$(git rev-parse --short=12 refs/remotes/azure/master)\`"
+            echo "Shared base: \`${base:-not found in fetched history}\`"
+            echo "No production or GitHub content was modified by the audit."
+          } >> "$GITHUB_STEP_SUMMARY"
