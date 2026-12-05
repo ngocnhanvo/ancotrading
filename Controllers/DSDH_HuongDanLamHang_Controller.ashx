@@ -242,7 +242,7 @@ public class DSDH_HuongDanLamHang_Controller : IHttpHandler, IDisposable
                 if (File.Exists(link))
                 {
                     var bytes = File.ReadAllBytes(link);
-                    taptin2.mota = Helper.EncodeHTML_VNN(Convert.ToBase64String(bytes));
+                    taptin2.mota = Convert.ToBase64String(bytes);
                     taptin2s.Add(taptin2);
 
                     taptin.ngaycapnhat = DateTime.Now;
