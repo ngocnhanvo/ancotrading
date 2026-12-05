@@ -1,0 +1,86 @@
+name: Sync HDLH Base64 fix to Azure dev
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/sync-hdlh-base64-to-azure-dev.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: anco-hdlh-base64-azure-dev
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+      TARGET: Controllers/DSDH_HuongDanLamHang_Controller.ashx
+      SOURCE_COMMIT: baa9789f4fa83e556a5c865f7aaf767d9a502976
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify approved one-line source change
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, subprocess
+          target=os.environ["TARGET"]
+          sha=os.environ["SOURCE_COMMIT"]
+          before=subprocess.check_output(["git","show",sha+"^:"+target])
+          after=subprocess.check_output(["git","show",sha+":"+target])
+          old=b'Helper.EncodeHTML_VNN(Convert.ToBase64String(bytes))'
+          new=b'Convert.ToBase64String(bytes)'
+          assert before.count(old)==1, "Unexpected source before patch"
+          assert before.replace(old,new,1)==after, "Source commit is not the exact approved patch"
+          print("APPROVED_SOURCE_PATCH_VERIFIED")
+          PY
+      - name: Apply targeted fix to Azure dev only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT" || { echo 'Azure PAT missing'; exit 1; }
+          AUTH="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          DIR="$RUNNER_TEMP/ancotrading-azure-dev"
+          git -c "http.extraheader=$AUTH" clone --quiet --depth 1 --single-branch --branch dev "$AZURE_URL" "$DIR"
+          python3 - "$DIR/$TARGET" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])
+          raw=p.read_bytes()
+          old=b'Helper.EncodeHTML_VNN(Convert.ToBase64String(bytes))'
+          new=b'Convert.ToBase64String(bytes)'
+          if raw.count(old)==1 and raw.count(new)==1:
+              # The old expression contains the new expression: compare only old presence.
+              p.write_bytes(raw.replace(old,new,1))
+              print("AZURE_DEV_PATCHED")
+          elif raw.count(old)==0 and raw.count(new)==1:
+              print("AZURE_DEV_ALREADY_PATCHED")
+          else:
+              raise SystemExit("Unexpected Azure dev code: no change pushed")
+          PY
+          git -C "$DIR" add -- "$TARGET"
+          git -C "$DIR" -c core.whitespace=cr-at-eol diff --cached --check
+          CHANGED="$(git -C "$DIR" diff --cached --name-only)"
+          if [ -n "$CHANGED" ]; then
+            test "$CHANGED" = "$TARGET"
+            git -C "$DIR" -c user.name='AncoTrading GitHub Sync' -c user.email='actions@users.noreply.github.com' commit -m 'fix: preserve raw Base64 for HDLH attachments'
+            git -C "$DIR" -c "http.extraheader=$AUTH" push origin HEAD:refs/heads/dev
+          fi
+          EXPECTED="$(git -C "$DIR" rev-parse HEAD)"
+          ACTUAL="$(git -c "http.extraheader=$AUTH" ls-remote "$AZURE_URL" refs/heads/dev | cut -f1)"
+          test "$EXPECTED" = "$ACTUAL"
+          python3 - "$DIR/$TARGET" <<'PY'
+          from pathlib import Path
+          import sys
+          raw=Path(sys.argv[1]).read_bytes()
+          assert b'Helper.EncodeHTML_VNN(Convert.ToBase64String(bytes))' not in raw
+          assert raw.count(b'taptin2.mota = Convert.ToBase64String(bytes);')==1
+          print("AZURE_DEV_SOURCE_VERIFIED")
+          PY
+          echo "AZURE_DEV_SYNC_SUCCESS=$ACTUAL"
