@@ -229,7 +229,7 @@ public static class Extension
         var authCookie = context.Request.Cookies[System.Web.Security.FormsAuthentication.FormsCookieName];
         request.CookieContainer.Add(new System.Net.Cookie(authCookie.Name, authCookie.Value, authCookie.Path, url.Host));
 
-        string postData = string.Format(@"data={0}", jsonString);
+        string postData = "data=" + System.Web.HttpUtility.UrlEncode(jsonString, Encoding.UTF8);
         Stream reqStream = request.GetRequestStream();
         byte[] postArray = Encoding.UTF8.GetBytes(postData);
         reqStream.Write(postArray, 0, postArray.Length);
