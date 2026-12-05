@@ -1,4 +1,4 @@
-name: Sync HDLH Base64 fix to Azure dev
+name: Sync HDLH Base64 fix to Azure master and remove dev
 on:
   push:
     branches: [master]
@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: anco-hdlh-base64-azure-dev
+  group: anco-hdlh-base64-azure-master
   cancel-in-progress: false
 jobs:
   sync:
@@ -40,20 +40,14 @@ jobs:
           assert before.replace(old,new,1)==after, "Source commit is not the exact approved patch"
           print("APPROVED_SOURCE_PATCH_VERIFIED")
           PY
-      - name: Apply targeted fix to Azure dev only
+      - name: Apply targeted fix to Azure master, then remove obsolete dev
         shell: bash
         run: |
           set -euo pipefail
           test -n "$AZURE_PAT" || { echo 'Azure PAT missing'; exit 1; }
           AUTH="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
-          DIR="$RUNNER_TEMP/ancotrading-azure-dev"
-          if git -c "http.extraheader=$AUTH" ls-remote --exit-code --heads "$AZURE_URL" dev >/dev/null; then
-            git -c "http.extraheader=$AUTH" clone --quiet --depth 1 --single-branch --branch dev "$AZURE_URL" "$DIR"
-          else
-            echo "AZURE_DEV_MISSING_CREATING_FROM_MASTER"
-            git -c "http.extraheader=$AUTH" clone --quiet --depth 1 --single-branch --branch master "$AZURE_URL" "$DIR"
-            git -C "$DIR" checkout -b dev
-          fi
+          DIR="$RUNNER_TEMP/ancotrading-azure-master"
+          git -c "http.extraheader=$AUTH" clone --quiet --depth 1 --single-branch --branch master "$AZURE_URL" "$DIR"
           python3 - "$DIR/$TARGET" <<'PY'
           from pathlib import Path
           import sys
@@ -64,11 +58,11 @@ jobs:
           if raw.count(old)==1 and raw.count(new)==1:
               # The old expression contains the new expression: compare only old presence.
               p.write_bytes(raw.replace(old,new,1))
-              print("AZURE_DEV_PATCHED")
+              print("AZURE_MASTER_PATCHED")
           elif raw.count(old)==0 and raw.count(new)==1:
-              print("AZURE_DEV_ALREADY_PATCHED")
+              print("AZURE_MASTER_ALREADY_PATCHED")
           else:
-              raise SystemExit("Unexpected Azure dev code: no change pushed")
+              raise SystemExit("Unexpected Azure master code: no change pushed")
           PY
           git -C "$DIR" add -- "$TARGET"
           git -C "$DIR" -c core.whitespace=cr-at-eol diff --cached --check
@@ -76,10 +70,10 @@ jobs:
           if [ -n "$CHANGED" ]; then
             test "$CHANGED" = "$TARGET"
             git -C "$DIR" -c user.name='AncoTrading GitHub Sync' -c user.email='actions@users.noreply.github.com' commit -m 'fix: preserve raw Base64 for HDLH attachments'
-            git -C "$DIR" -c "http.extraheader=$AUTH" push origin HEAD:refs/heads/dev
+            git -C "$DIR" -c "http.extraheader=$AUTH" push origin HEAD:refs/heads/master
           fi
           EXPECTED="$(git -C "$DIR" rev-parse HEAD)"
-          ACTUAL="$(git -c "http.extraheader=$AUTH" ls-remote "$AZURE_URL" refs/heads/dev | cut -f1)"
+          ACTUAL="$(git -c "http.extraheader=$AUTH" ls-remote "$AZURE_URL" refs/heads/master | cut -f1)"
           test "$EXPECTED" = "$ACTUAL"
           python3 - "$DIR/$TARGET" <<'PY'
           from pathlib import Path
@@ -87,6 +81,14 @@ jobs:
           raw=Path(sys.argv[1]).read_bytes()
           assert b'Helper.EncodeHTML_VNN(Convert.ToBase64String(bytes))' not in raw
           assert raw.count(b'taptin2.mota = Convert.ToBase64String(bytes);')==1
-          print("AZURE_DEV_SOURCE_VERIFIED")
+          print("AZURE_MASTER_SOURCE_VERIFIED")
           PY
-          echo "AZURE_DEV_SYNC_SUCCESS=$ACTUAL"
+          echo "AZURE_MASTER_SYNC_SUCCESS=$ACTUAL"
+          DEV_SHA="$(git -c "http.extraheader=$AUTH" ls-remote "$AZURE_URL" refs/heads/dev | cut -f1)"
+          if [ -n "$DEV_SHA" ]; then
+            test "$DEV_SHA" = "992fbe05cf41ffa1a2841df08dc2d04a6de64dfe" || { echo "Azure dev has changed since creation; refusing to delete"; exit 1; }
+            git -C "$DIR" -c "http.extraheader=$AUTH" push origin --delete dev
+          fi
+          REMAINING_DEV="$(git -c "http.extraheader=$AUTH" ls-remote "$AZURE_URL" refs/heads/dev | cut -f1)"
+          test -z "$REMAINING_DEV"
+          echo "AZURE_DEV_REMOVED_VERIFIED"
