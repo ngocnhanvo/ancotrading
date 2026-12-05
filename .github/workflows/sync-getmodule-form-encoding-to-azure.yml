@@ -1,0 +1,62 @@
+name: Sync GetModule form encoding fix to Azure master
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/sync-getmodule-form-encoding-to-azure.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: anco-getmodule-azure-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply only approved one-line change
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT"
+          AUTH_HEADER="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          git -c "http.extraheader=$AUTH_HEADER" clone --quiet --depth 1 --single-branch --branch master "$AZURE_URL" "$RUNNER_TEMP/azure"
+          export AZURE_DIR="$RUNNER_TEMP/azure"
+          python3 - <<'PY'
+          import os, pathlib, subprocess
+          sha='2eb1805ab92b7b3e0ed6ed8bfcdb0b319366631e'
+          path='App_Code/Extension.cs'
+          old=b'string postData = string.Format(@"data={0}", jsonString);'
+          new=b'string postData = "data=" + System.Web.HttpUtility.UrlEncode(jsonString, Encoding.UTF8);'
+          before=subprocess.check_output(['git','show',sha+'^:'+path])
+          after=subprocess.check_output(['git','show',sha+':'+path])
+          assert before.count(old)==1 and before.replace(old,new)==after
+          p=pathlib.Path(os.environ['AZURE_DIR'])/path
+          raw=p.read_bytes()
+          if raw.count(new)==1 and raw.count(old)==0:
+              print('ALREADY_SYNCED')
+          elif raw.count(old)==1 and raw.count(new)==0:
+              p.write_bytes(raw.replace(old,new))
+          else:
+              raise SystemExit('Unexpected Azure source; no changes pushed')
+          PY
+          cd "$AZURE_DIR"
+          git add -- App_Code/Extension.cs
+          git -c core.whitespace=cr-at-eol diff --cached --check
+          if ! git diff --cached --quiet; then
+            test "$(git diff --cached --name-only)" = App_Code/Extension.cs
+            git -c user.name='AncoTrading GitHub Sync' -c user.email='actions@users.noreply.github.com' commit -m 'Fix form encoding of JSON payload in GetModule'
+            git -c "http.extraheader=$AUTH_HEADER" push origin HEAD:refs/heads/master
+          fi
+          EXPECTED=$(git rev-parse HEAD)
+          ACTUAL=$(git -c "http.extraheader=$AUTH_HEADER" ls-remote "$AZURE_URL" refs/heads/master | cut -f1)
+          test "$EXPECTED" = "$ACTUAL"
+          echo "AZURE_MASTER_SYNC_SUCCESS=$ACTUAL"
