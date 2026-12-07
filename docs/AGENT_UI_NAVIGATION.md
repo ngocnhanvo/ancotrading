@@ -232,6 +232,7 @@ Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu →
 - `Fl 00161-26`: UI detail xác nhận L3, X1, B2, B3. File thật xác nhận L3 `1 → 3 cái`, X1 `1 → 2 cái`, B2 `1 → 2 cái`.
 - `25HA10008`: UI detail xác nhận S5, L2/L5, X1, X2, X4, B2/B3. File thật xác nhận S5 `12 → 60`, X1 `64 → 128`, X2 `40 → 80`, X4 `32 → 96`, L2 và B2 cũng nhân đúng số dòng bộ.
 - `PH 00258-24`: UI detail xác nhận X1, X3, X5, X6 và B2/B3. File thật xác nhận X3 `32 → 64`, X5 `12 → 36`, X6 `6 → 24`; đồng thời B2 `3 → 6`, B3 `1 → 3` / `8 → 24`.
+- `NY 00085-23`: UI được lọc/chọn lại và xuất **cả Mẫu 2 + Tờ khai**. File Mẫu 2 xác nhận `70-00300-S3-01` qty `22 → 66 cái`, mô tả `Chậu cói tráng xi măng hình tròn + Chân tre bộ 3 ... hàng mới 100% không nhãn hiệu`; file Tờ khai cùng case có `piecesPerUnit=3`. DB cùng lượt xác nhận `unitLabel=Bộ 3`, `pieceRows=3`, phụ kiện `Chân tre` và kích thước khớp file.
 - DB read-only mới xác nhận quy tắc cấu tạo: X1/X2/X3 = 2; X4/X5 = 3; X6 = 4; B2 = 2, B3 = 3; L2 = 2, L3 = 3; S2/S3/S4/S5/S6 = 2/3/4/5/6 dòng cái.
 - Source hiện hành: `AncoPrintProductHelper.LoadPieceCountMap()` đếm `md_bo_chitiet` theo `md_bo.ma_bo`; `GetPiecesPerProduct()` lấy mã bộ từ mã sản phẩm; `InDanhMucKhaiHQ02/Default.aspx.cs` ghi cột **Tổng số lượng cái** bằng `soLuong * soCaiTrongBo`.
 
