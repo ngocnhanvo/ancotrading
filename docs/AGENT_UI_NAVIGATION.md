@@ -310,3 +310,37 @@ Sau khi bấm **In** từ dialog **Trích Xuất Dữ Liệu**, không kết lu�
 5. Xóa filter test và đưa master grid về **0 selected** trước khi kết thúc.
 
 Regression mới sau Bridge extension `0.10.12`: Mẫu 2 được in lại trên tab ghim. Ngay sau click **In**, `browser.controls` vẫn còn **In/Thoát** — modal không tự đóng. Agent phải click **Thoát** rõ ràng; sau đó `browser.controls` mới trở về `Trích Xuất Dữ Liệu`. Cleanup cuối: master `grid_ds_ctxkNV` về **20 rows, 0 selected**, `browser.chrome.close-untitled-windows` trả `matched=0, closed=0, remaining=0`, `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`, Bridge `pendingJobs=0`.
+
+
+## Regression KẾ TOÁN → HÓA ĐƠN — 2026-12-07
+
+**Phạm vi:** localhost/test + GitHub source + DB test. Không triển khai Azure production.
+
+### UI thực tế
+- Fresh navigation: **KẾ TOÁN → HÓA ĐƠN**.
+- Master `grid_ds_hoadon`: invoice `NY 00310-26`, số phiếu `035/11-26`, đơn hàng `030/NY/PP-USA-26`.
+- Detail `grid_ds_chitiethoadon`: đúng **9 rows**; tên hiển thị trước khi in là `Chậu bột đá poly Trơn`, ĐVT `Cái`, số lượng `56, 24, 16, 22, 8, 42, 42, 30, 72`.
+- Mở **Trích Xuất Dữ Liệu**: dialog chỉ có **In/Thoát**. Đã bấm **In** với đúng master đang chọn, sau đó bấm **Thoát** và đọc lại controls để xác nhận dialog biến mất.
+- File export thật: `Bảng thông tin xuất hóa đơn (3).xls`, LastWrite khoảng `2026-12-07 23:42:47 +07`, được đọc trực tiếp bằng parser read-only, không mở Excel.
+- Workbook có đúng **9** cell mô tả sản phẩm bằng `Chậu bột đá poly`; target `NY 00310-26` xuất hiện trong cả 9 dòng. Quantity theo 9 dòng: `56, 24, 16, 22, 8, 42, 42, 30, 72`. Parser kết thúc `RESULT=INVOICE_XLS_ACCEPTANCE_OK`.
+
+### Source
+- `PrintControllers/More/print_TTHD.aspx.cs`: `viewReport()` gán `row["ten_sanpham"] = AncoPrintProductHelper.BuildInvoiceDescription(row)`.
+- SQL in lấy `chucnang_tv`, `chungloai_tv`, `phukien_tv` từ master sản phẩm.
+- `App_Code/AncoPrintProductHelper.cs`: `BuildInvoiceDescription()` ghép `chucnang_tv + chungloai_tv`; nếu có phụ kiện thì thêm `+ phukien_tv`. Không ghép kiểu dáng/kích thước/hậu tố hải quan vào mô tả hóa đơn.
+
+### DB test
+- Fresh UAT workflow xác nhận database `ancotrading.01.12.26`.
+- `NY 00310-26` có đúng 9 dòng; DB trả `chucnang_tv = Chậu`, `chungloai_tv = bột đá poly`, `phukien_tv` rỗng cho cả 9 dòng.
+- Theo đúng source helper, expected invoice description của case này là `Chậu bột đá poly`, khớp file export thật.
+
+### Cleanup cuối
+- `grid_ds_hoadon`: **20 rows, 0 selected**, checkbox row 1 unchecked.
+- `grid_ds_chitiethoadon`: **9 rows, 0 selected**.
+- Không còn dialog In/Thoát; chỉ còn `Trích Xuất Dữ Liệu`.
+- `desktop.excel.inspect` → `EXCEL_NOT_RUNNING`.
+- `browser.chrome.close-untitled-windows` → `UNTITLED_CHROME_WINDOWS_NOT_FOUND`, `matched=0, closed=0, remaining=0`.
+- Bridge `pendingJobs=0`.
+- Workflow parser tạm đã được xóa sau khi PASS.
+
+**Kết luận:** hạng mục Kế toán — thay đổi cách ghép diễn giải hóa đơn đã PASS fresh regression UI + source + DB test + file XLS thật. Production Azure vẫn chưa triển khai hạng mục này.
