@@ -367,3 +367,26 @@ Trong khi endpoint `PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs` trả `C
 - Bằng chứng fix không phụ thuộc desktop count: code Mẫu 2 đã loại bỏ `window.open()` khỏi đúng nhánh tạo attachment, và file mới được tải thành công qua flow mới.
 
 **Ranh giới:** fix và nghiệm thu này chỉ ở GitHub/local test; **chưa triển khai Azure production**.
+
+
+### Fix cửa sổ `about:blank` sau khi in Mẫu 2 — 2026-12-08
+
+**Triệu chứng đã tái hiện trên localhost:** sau khi chọn **NGHIỆP VỤ → CHỨNG TỪ XK → Trích Xuất Dữ Liệu → In Danh Mục Khai Hải Quan (Mẫu 2) → In**, Chrome để lại một top-level window **`Không tên - Google Chrome`** có URL **`about:blank`**. Việc chỉ đóng dialog `In/Thoát` không xử lý cửa sổ trắng này.
+
+**Nguyên nhân gốc trong source:** `Views/chungtuxuatkhoNV/master.ascx`, nhánh `printType == 'printKhaiHQ02'`, trước đây gọi:
+```js
+window.open(printURL + "?c_packinglist_id=" + pId, "In Danh Mục Khai Hải Quan", windowSize);
+```
+trong khi endpoint `PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs` trả file trực tiếp bằng `Content-Type: application/vnd.ms-excel` và `Content-Disposition: attachment`. Chrome bắt đầu tải file nhưng window vừa mở không có trang cần hiển thị, nên có thể nằm lại thành `about:blank`.
+
+**Fix đã áp dụng:** commit source `1d8e0268d221675052cb0f80f4177b711dd643a4` đổi riêng nhánh Mẫu 2 sang hidden iframe:
+- không dùng `window.open()`;
+- iframe trỏ trực tiếp tới `PrintControllers/InDanhMucKhaiHQ02/?c_packinglist_id=...`;
+- iframe tự remove sau 60 giây;
+- các loại print khác giữ nguyên hành vi `window.open()` vì có loại thật sự cần hiển thị trang.
+
+**Localhost đã sync có guard:** workflow test xác nhận `SOURCE_MATCHES=1`, `LOCAL_MATCHES=1`, `LOCAL_BRANCH_PATCHED`, `RESULT=LOCAL_M2_NO_BLANK_FIX_READY`. Chỉ block `printKhaiHQ02` được thay; không copy đè toàn file local đang có thay đổi khác.
+
+**Regression live sau fix:** module Chứng từ XK được nạp lại từ localhost, master có `20 rows`, chọn 1 row → detail `9 rows`, mở dialog và chọn Mẫu 2. Command **In** được tạo lúc `2026-12-07T17:01:51Z`; file mới `DanhMucKhaiHaiQuan-12_8_2026 12_01_52 AM.xls` có `LastWriteTimeUtc=2026-12-07T17:01:52.1340369Z`, size `16384` bytes — tức file được tải sau đúng command In bằng code mới. Sau đó dialog được đóng bằng **Thoát**, filter test được xóa và master trở về `20 rows, 0 selected`. `desktop.excel.inspect` → `EXCEL_NOT_RUNNING`; Bridge `pendingJobs=0`.
+
+**Lưu ý xác minh desktop:** Windows self-host runner/UIAutomation và Chrome extension từng không nhìn thấy top-level `about:blank` mà người dùng vẫn thấy trên desktop, nên **không dùng các action đó làm bằng chứng duy nhất rằng taskbar sạch**. Bằng chứng chính cho fix này là đường code Mẫu 2 đã loại bỏ cơ chế tạo top-level window và file download mới vẫn xuất hiện thành công. Nếu còn một window trắng từ lượt test cũ, đó là cửa sổ đã sinh trước khi source mới được nạp; source mới không còn đường `window.open()` ở Mẫu 2.
