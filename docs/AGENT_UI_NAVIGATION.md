@@ -221,3 +221,36 @@ Windows AI Bridge từ extension **0.10.10** xử lý theo nguyên tắc:
 
 Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu → In → xác minh kết quả → Thoát → đọc lại UI xác nhận dialog đã đóng → mới được mở dialog tiếp theo**.
 
+
+
+## Nghiệm thu bổ sung đủ coverage Bộ/Cái + phụ kiện — 2026-12-07
+
+**Môi trường:** localhost test `http://localhost/ancotrading/`, DB `ancotrading.01.12.26`, source `master`. Tất cả case dưới đây được lọc/chọn/xuất lại bằng UI thật trong cùng phiên, file `.xls` đọc trực tiếp bằng NPOI; không mở Microsoft Excel.
+
+### Coverage quy đổi qua Danh Mục Khai Hải Quan (Mẫu 2)
+
+- `Fl 00161-26`: UI detail xác nhận L3, X1, B2, B3. File thật xác nhận L3 `1 → 3 cái`, X1 `1 → 2 cái`, B2 `1 → 2 cái`.
+- `25HA10008`: UI detail xác nhận S5, L2/L5, X1, X2, X4, B2/B3. File thật xác nhận S5 `12 → 60`, X1 `64 → 128`, X2 `40 → 80`, X4 `32 → 96`, L2 và B2 cũng nhân đúng số dòng bộ.
+- `PH 00258-24`: UI detail xác nhận X1, X3, X5, X6 và B2/B3. File thật xác nhận X3 `32 → 64`, X5 `12 → 36`, X6 `6 → 24`; đồng thời B2 `3 → 6`, B3 `1 → 3` / `8 → 24`.
+- DB read-only mới xác nhận quy tắc cấu tạo: X1/X2/X3 = 2; X4/X5 = 3; X6 = 4; B2 = 2, B3 = 3; L2 = 2, L3 = 3; S2/S3/S4/S5/S6 = 2/3/4/5/6 dòng cái.
+- Source hiện hành: `AncoPrintProductHelper.LoadPieceCountMap()` đếm `md_bo_chitiet` theo `md_bo.ma_bo`; `GetPiecesPerProduct()` lấy mã bộ từ mã sản phẩm; `InDanhMucKhaiHQ02/Default.aspx.cs` ghi cột **Tổng số lượng cái** bằng `soLuong * soCaiTrongBo`.
+
+### Coverage có phụ kiện
+
+- DB chọn case `TA 00030-25`, hai mã hàng có `phukien_tv = Chân tre`.
+- **NGHIỆP VỤ → CHỨNG TỪ XK**: lọc/chọn `TA 00030-25`, xuất **Danh Mục Khai Hải Quan (Mẫu 2)**. File thật:
+  - `70-00300-01-01`: `Chậu cói tráng xi măng hình tròn + Chân tre KT 42.0x42.0x57.0H(cm) hàng mới 100% không nhãn hiệu`
+  - `70-00300-02-01`: cùng quy tắc, có `+ Chân tre`.
+- **KẾ TOÁN → HÓA ĐƠN**: lọc `TA 00030-25`, tick đúng một checkbox master, mở **Trích Xuất Dữ Liệu**, dùng mẫu mặc định **In thông tin hóa đơn** và bấm **In**. File thật `Bảng thông tin xuất hóa đơn (2).xls` có cả hai dòng diễn giải `Chậu cói tráng xi măng + Chân tre`.
+- Source `BuildCustomsDescription()` ghép chức năng + chủng loại + kiểu dáng + `+ phụ kiện` + Bộ/Cái + kích thước + hậu tố; `BuildInvoiceDescription()` chỉ ghép chức năng + chủng loại + `+ phụ kiện`. `print_TTHD.aspx.cs` gọi trực tiếp `BuildInvoiceDescription(row)`.
+
+### Cleanup cuối phiên
+
+- Đóng toàn bộ dialog in bằng **Thoát**.
+- Xóa filter tạm.
+- `grid_ds_hoadon` trở về **20 rows, 0 selected**; checkbox hiển thị unchecked.
+- `browser.popup.close` trả `BLANK_CHILD_POPUP_NOT_FOUND`: không còn blank child popup phù hợp để dọn.
+- `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`: phiên này không mở Excel.
+- `browser.bridge.status`: `pendingJobs=0`, Chrome client `ancotrading` hoạt động bình thường.
+
+**Kết luận nghiệm thu:** coverage UI + file export + source + DB cho hàng Cái, S/L/B, X1–X6 và có/không phụ kiện đã đạt trên môi trường test. Không có thay đổi/deploy Azure production trong lượt nghiệm thu này.
