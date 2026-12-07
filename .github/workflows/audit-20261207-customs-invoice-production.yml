@@ -81,7 +81,10 @@ jobs:
                   try:
                       live=blob(azure_ref,path)
                   except subprocess.CalledProcessError:
-                      results.append(("MISSING_ON_AZURE",path,"-" if prior is None else sig(prior),sig(feature),"-","target path absent"))
+                      if prior is None:
+                          results.append(("CREATE_CLEANLY",path,"-",sig(feature),"-","new feature file is absent on Azure as expected"))
+                      else:
+                          results.append(("MISSING_ON_AZURE",path,sig(prior),sig(feature),"-","existing target path is unexpectedly absent"))
                       continue
                   if live == feature:
                       status,detail="ALREADY_SYNCED","Azure already has exact accepted feature content"
