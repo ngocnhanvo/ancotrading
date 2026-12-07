@@ -282,7 +282,7 @@ Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu →
 - Export live: mở đúng dialog **Trích Xuất Dữ Liệu** → chọn **In Danh Mục Khai Hải Quan (Mẫu 2)** → **In**. File mới `DanhMucKhaiHaiQuan-12_7_2026 10_47_58 PM.xls` được đọc trực tiếp trên self-host runner bằng parser read-only, không mở Microsoft Excel.
 - File thật: header dòng 14 gồm `Mã | Diễn giải | Mã HS 8 số | Xuất sứ | Số lượng | Tổng số lượng cái | Đơn vị tính | Đơn giá | Thành tiền`; có đúng **9 dòng sản phẩm**. Với case Cái hiện tại, cặp `Số lượng → Tổng số lượng cái` là `56→56, 24→24, 16→16, 22→22, 8→8, 42→42, 42→42, 30→30, 72→72`. Tất cả mô tả đều có hậu tố `hàng mới 100% không nhãn hiệu`. Parser kết thúc `RESULT: XLS_ACCEPTANCE_OK`.
 - Source GitHub master vẫn chứa `AncoPrintProductHelper.LoadPieceCountMap()`, `GetPiecesPerProduct()`, `BuildCustomsDescription()`, `BuildInvoiceDescription()`; Danh mục Mẫu 2 ghi `Tổng số lượng cái = soLuong * soCaiTrongBo`.
-- Cleanup: dialog đã đóng bằng **Thoát**; filter tạm đã xóa; `grid_ds_ctxkNV` trở về **20 rows, 0 selected**; `browser.popup.close` → `BLANK_CHILD_POPUP_NOT_FOUND`; `desktop.excel.inspect` → `EXCEL_NOT_RUNNING`; Bridge `pendingJobs=0`.
+- Cleanup: dialog đã đóng; filter tạm đã xóa; `grid_ds_ctxkNV` trở về **20 rows, 0 selected**; `desktop.excel.inspect` → `EXCEL_NOT_RUNNING`; Bridge `pendingJobs=0`. **Không được** coi riêng `browser.popup.close → BLANK_CHILD_POPUP_NOT_FOUND` là bằng chứng desktop/taskbar sạch, vì action này chỉ nhìn popup/tab mà extension nhận diện được. Sau phản hồi người dùng ngày 2026-12-07, quy trình chuẩn bổ sung `browser.chrome.close-untitled-windows` để kiểm tra/đóng top-level Chrome window có tiêu đề `Không tên/Untitled`; lần xác minh mới trả `matched=0, closed=0, remaining=0`.
 - Workflow/parser tạm chỉ dùng để nghiệm thu đã được xóa sau khi PASS.
 
 **Kết luận:** sau khi Azure production được trả về trạng thái trước thay đổi, bản localhost/test vẫn PASS đầy đủ smoke regression UI + DB test + file export + source. Production vẫn **chưa triển khai** hạng mục này.
@@ -297,3 +297,16 @@ Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu →
   2. Windows Agent action `browser.chrome.close-untitled-windows`: fixed-purpose UI Automation, chỉ đóng top-level Chrome window có title chính xác `Không tên` hoặc `Untitled` (kèm hậu tố Google Chrome nếu có), không focus/activate Chrome và không nhận tham số tùy ý.
 - Khi fix được cài xong, action interactive trả `UNTITLED_CHROME_WINDOWS_NOT_FOUND` với `matched=0, closed=0, remaining=0`, tức tại thời điểm kiểm tra cuối không còn window thuộc mẫu này để đóng. Vì vậy **không được ghi rằng fix đã trực tiếp đóng 3 cửa sổ trong ảnh**; chỉ ghi đúng rằng ảnh chứng minh cleanup cũ thiếu, fix mới đã được cài/test, và trạng thái cuối không còn cửa sổ phù hợp.
 - Cleanup cuối của lượt nghiệm thu: modal đã đóng; `grid_ds_ctxkNV` = **20 rows, 0 selected**; detail = **9 rows, 0 selected**; `desktop.excel.inspect` → `EXCEL_NOT_RUNNING`; Bridge `pendingJobs=0`.
+
+
+### Bổ sung cleanup sau export/in — 2026-12-07
+
+Sau khi bấm **In** từ dialog **Trích Xuất Dữ Liệu**, không kết luận “đã sạch” chỉ từ một lớp kiểm tra. Thứ tự xác minh đã kiểm chứng:
+
+1. Đọc lại `browser.controls`: dialog đã đóng khi không còn control **In/Thoát** và lại thấy `printmenu: Trích Xuất Dữ Liệu`.
+2. Gọi `browser.popup.close` để dọn child popup/tab mà Chrome extension nhận diện được. Kết quả `BLANK_CHILD_POPUP_NOT_FOUND` chỉ có nghĩa **extension không thấy popup thuộc scope này**, không đại diện cho desktop/taskbar.
+3. Gọi `browser.chrome.close-untitled-windows` để dọn top-level Chrome window tiêu đề chính xác `Không tên`/`Untitled` (hoặc hậu tố `- Google Chrome`). Action này fixed-purpose, không nhận selector/path/title tùy ý. Trạng thái sạch phải có `remaining=0`; nếu không có cửa sổ thì trả `UNTITLED_CHROME_WINDOWS_NOT_FOUND` với `matched=0, closed=0, remaining=0`.
+4. Nếu đã đọc file export bằng Excel, gọi `desktop.excel.inspect` và chỉ kết luận sạch khi Excel không còn workbook do lượt test mở; ưu tiên parser read-only để khỏi mở Excel.
+5. Xóa filter test và đưa master grid về **0 selected** trước khi kết thúc.
+
+Regression mới sau Bridge extension `0.10.12`: Mẫu 2 được in lại trên tab ghim; sau thao tác, `browser.controls` trở về `Trích Xuất Dữ Liệu`, master `grid_ds_ctxkNV` về **20 rows, 0 selected**, `browser.chrome.close-untitled-windows` trả `matched=0, closed=0, remaining=0`, `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`, Bridge `pendingJobs=0`.
