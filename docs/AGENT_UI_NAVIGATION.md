@@ -199,3 +199,9 @@ Tổng: **87 mục B** trong 6 menu A được nhìn thấy tại phiên hiện 
 - Mở file Excel bằng helper desktop chậm hơn, khoảng 4 giây; việc đọc trực tiếp file bằng NPOI trên self-host phù hợp hơn cho nghiệm thu nội dung.
 - Luồng UI dùng tab đã ghim ở background; không reload extension, không activate tab, không focus cửa sổ Chrome trong luồng nghiệm thu bình thường.
 
+### Cleanup sau nghiệm thu AncoTrading
+
+Sau khi hoàn tất một lượt test, đóng popup/dialog `Trích Xuất Dữ Liệu` hoặc dialog con đã mở bằng nút **Thoát** nếu còn hiện; bỏ tick các dòng master chỉ được chọn để nghiệm thu; nếu đã mở Excel để xem file export thì đóng workbook/cửa sổ Excel do lượt test mở. Ưu tiên đọc `.xls` trực tiếp bằng NPOI khi chỉ cần xác minh nội dung để tránh mở Excel không cần thiết. Không đóng tab AncoTrading đã ghim và không đóng workbook có sẵn của người dùng.
+
+Phiên 2026-12-07 đã kiểm tra cleanup lại: `browser.bridge.status` báo child popup count = 0, `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`; `grid_ds_hoadon` được bỏ chọn và đọc lại xác nhận `0 selected`.
+
