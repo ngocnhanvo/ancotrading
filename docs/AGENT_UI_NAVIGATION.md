@@ -363,7 +363,7 @@ Trong khi endpoint `PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs` trả `C
 - Click **In** bằng flow mới lúc `2026-12-07T16:56:27Z`.
 - File thật mới xuất hiện: `DanhMucKhaiHaiQuan-12_7_2026 11_56_48 PM.xls`, `16384` bytes, `LastWriteTimeUtc=2026-12-07T16:56:48.3775578Z`, OLE magic `D0CF11E0A1B11AE1` → `RESULT=FRESH_M2_DOWNLOAD_OK`.
 - Sau test, dialog không còn, filter test đã xóa, master trở về **20 rows / 0 selected**, Excel `EXCEL_NOT_RUNNING`, Bridge `pendingJobs=0`.
-- Bridge extension được nâng `0.10.13` để nhận thêm trường hợp tabs API đặt title `about:blank`; installer chuẩn PASS. Tuy nhiên cửa sổ blank cũ người dùng đã thấy vẫn không xuất hiện trong scope Chrome/desktop session mà Bridge và self-host runner đọc được. Vì vậy **không được dùng** kết quả `BLANK_CHILD_POPUP_NOT_FOUND` hoặc runner count = 0 để khẳng định cửa sổ cũ trên desktop đã đóng.
+- Fix Bridge nhận thêm trường hợp tabs API đặt title `about:blank` được đưa vào `0.10.13` và vẫn hiện diện trong HEAD hiện tại `0.10.14`; installer của HEAD `64b9636a58e33a92c70cb7658145887e22d40c62` PASS. Tuy nhiên cửa sổ blank cũ người dùng đã thấy vẫn không xuất hiện trong scope Chrome/desktop session mà Bridge và self-host runner đọc được. Vì vậy **không được dùng** kết quả `BLANK_CHILD_POPUP_NOT_FOUND` hoặc runner count = 0 để khẳng định cửa sổ cũ trên desktop đã đóng.
 - Bằng chứng fix không phụ thuộc desktop count: code Mẫu 2 đã loại bỏ `window.open()` khỏi đúng nhánh tạo attachment, và file mới được tải thành công qua flow mới.
 
 **Ranh giới:** fix và nghiệm thu này chỉ ở GitHub/local test; **chưa triển khai Azure production**.
