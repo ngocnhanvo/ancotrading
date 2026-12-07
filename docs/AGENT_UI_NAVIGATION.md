@@ -269,3 +269,18 @@ Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu →
 - Cleanup cuối lượt: filter đã xóa; `grid_ds_ctxkNV` trở lại **20 rows, 0 selected**; `browser.popup.close` → `BLANK_CHILD_POPUP_NOT_FOUND`; `desktop.excel.inspect` → `EXCEL_NOT_RUNNING`; Bridge `pendingJobs=0`.
 
 **Kết luận:** chức năng Chứng từ/Hóa đơn vẫn đạt trạng thái nghiệm thu trên local test sau khi hoàn tác thay đổi Azure. Production Azure vẫn chưa triển khai hạng mục này.
+
+
+## Regression localhost sau rollback Azure — 2026-12-07
+
+**Phạm vi:** chỉ localhost/test + GitHub source. Không triển khai hoặc thay đổi Azure production trong lượt regression này.
+
+- UI live: tab ghim `http://localhost/ancotrading/`, module **NGHIỆP VỤ → CHỨNG TỪ XK**. Chọn master invoice `NY 00310-26`; `grid_ds_ctxkNV` từ 20 rows/0 selected → 1 selected, detail `grid_ds_ctxkDHNV` có đúng **9 rows**.
+- DB test read-only: guard bắt buộc DB `ancotrading.01.12.26`; invoice `NY 00310-26` có đúng 9 dòng. Tất cả case hiện tại là đơn vị `Cái`, hệ số = 1; các số lượng lần lượt `56, 24, 16, 22, 8, 42, 42, 30, 72`.
+- Export live: mở đúng dialog **Trích Xuất Dữ Liệu** → chọn **In Danh Mục Khai Hải Quan (Mẫu 2)** → **In**. File mới `DanhMucKhaiHaiQuan-12_7_2026 10_47_58 PM.xls` được đọc trực tiếp trên self-host runner bằng parser read-only, không mở Microsoft Excel.
+- File thật: header dòng 14 gồm `Mã | Diễn giải | Mã HS 8 số | Xuất sứ | Số lượng | Tổng số lượng cái | Đơn vị tính | Đơn giá | Thành tiền`; có đúng **9 dòng sản phẩm**. Với case Cái hiện tại, cặp `Số lượng → Tổng số lượng cái` là `56→56, 24→24, 16→16, 22→22, 8→8, 42→42, 42→42, 30→30, 72→72`. Tất cả mô tả đều có hậu tố `hàng mới 100% không nhãn hiệu`. Parser kết thúc `RESULT: XLS_ACCEPTANCE_OK`.
+- Source GitHub master vẫn chứa `AncoPrintProductHelper.LoadPieceCountMap()`, `GetPiecesPerProduct()`, `BuildCustomsDescription()`, `BuildInvoiceDescription()`; Danh mục Mẫu 2 ghi `Tổng số lượng cái = soLuong * soCaiTrongBo`.
+- Cleanup: dialog đã đóng bằng **Thoát**; filter tạm đã xóa; `grid_ds_ctxkNV` trở về **20 rows, 0 selected**; `browser.popup.close` → `BLANK_CHILD_POPUP_NOT_FOUND`; `desktop.excel.inspect` → `EXCEL_NOT_RUNNING`; Bridge `pendingJobs=0`.
+- Workflow/parser tạm chỉ dùng để nghiệm thu đã được xóa sau khi PASS.
+
+**Kết luận:** sau khi Azure production được trả về trạng thái trước thay đổi, bản localhost/test vẫn PASS đầy đủ smoke regression UI + DB test + file export + source. Production vẫn **chưa triển khai** hạng mục này.
