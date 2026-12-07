@@ -1,0 +1,69 @@
+name: Remove accidental Azure production commit from master history
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/remove-accidental-azure-commit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anco-remove-accidental-azure-commit
+  cancel-in-progress: false
+
+jobs:
+  rewrite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+      ACCIDENTAL_SHA: 9165fd57b4676bee5bdbfa52ebdaac53a5e48a80
+      RESTORE_SHA: a1f49e314545a1eb96a5414031bcb7c59c206f18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify exact Azure head and rewrite master
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT" || { echo 'Azure PAT missing'; exit 1; }
+          AUTH="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          DIR="$RUNNER_TEMP/azure-rewrite"
+          git -c "http.extraheader=$AUTH" clone --quiet --depth 2 --single-branch --branch master "$AZURE_URL" "$DIR"
+
+          CURRENT="$(git -C "$DIR" rev-parse HEAD)"
+          echo "AZURE_CURRENT=$CURRENT"
+          test "$CURRENT" = "$ACCIDENTAL_SHA" || {
+            echo "Azure master is not the accidental commit anymore; refusing to rewrite anything."
+            exit 1
+          }
+
+          PARENT="$(git -C "$DIR" rev-parse HEAD^)"
+          echo "ACCIDENTAL_PARENT=$PARENT"
+          test "$PARENT" = "$RESTORE_SHA" || {
+            echo "Accidental commit parent is not the audited restore target; refusing."
+            exit 1
+          }
+
+          git -C "$DIR" -c "http.extraheader=$AUTH" push             --force-with-lease=refs/heads/master:$ACCIDENTAL_SHA             origin "$RESTORE_SHA:refs/heads/master"
+
+          REMOTE="$(git -c "http.extraheader=$AUTH" ls-remote "$AZURE_URL" refs/heads/master | cut -f1)"
+          echo "AZURE_AFTER=$REMOTE"
+          test "$REMOTE" = "$RESTORE_SHA"
+
+          git -c "http.extraheader=$AUTH" clone --quiet --depth 1 --single-branch --branch master             "$AZURE_URL" "$RUNNER_TEMP/azure-verify"
+          VERIFIED="$(git -C "$RUNNER_TEMP/azure-verify" rev-parse HEAD)"
+          test "$VERIFIED" = "$RESTORE_SHA"
+
+          if git -C "$RUNNER_TEMP/azure-verify" merge-base --is-ancestor "$ACCIDENTAL_SHA" HEAD 2>/dev/null; then
+            echo "Accidental commit is still reachable from Azure master."
+            exit 1
+          fi
+
+          echo "AZURE_MASTER_HISTORY_RESTORED=$RESTORE_SHA"
