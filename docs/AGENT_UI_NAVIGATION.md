@@ -208,4 +208,16 @@ Sau khi hoàn tất một lượt test, đóng popup/dialog `Trích Xuất Dữ 
 Windows AI Bridge `stable-agent` đã bổ sung action hẹp `browser.popup.close` để cleanup: ưu tiên cửa sổ `about:blank` có opener là tab project đã ghim; nếu opener không còn, chỉ cho phép đóng khi có **duy nhất một** cửa sổ khác với tab project và cửa sổ đó chỉ có **một tab `about:blank`**. Trường hợp mơ hồ phải từ chối, không đóng cửa sổ người dùng. Action không activate tab hay focus Chrome.
 
 Trong lượt nghiệm thu 2026-12-07, các file export được đọc **trực tiếp, read-only bằng NPOI/FileStream**; Microsoft Excel không được mở và `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`. `grid_ds_hoadon` đã được bỏ chọn và đọc lại xác nhận `0 selected`. Tuy nhiên ảnh kiểm tra sau đó cho thấy cửa sổ Chrome `about:blank` vẫn còn ở thời điểm đó, nên kết luận cleanup trước đó là **chưa đầy đủ** và đã được sửa quy trình như trên.
+### Guard dialog in — tránh mở chồng dialog
+
+Thực nghiệm ngày 2026-12-07 xác nhận nếu bấm **Trích Xuất Dữ Liệu** lần nữa khi dialog in cũ vẫn còn mở, trang legacy có thể tạo dialog/DOM in trùng nhau và làm trạng thái điều khiển bị mơ hồ.
+
+Windows AI Bridge từ extension **0.10.10** xử lý theo nguyên tắc:
+
+- Khi một dialog in được review (`#dialog-print-pkli-ctxk`, `#dialog-print-po`, `#dialog-print-hoadon`) đang hiển thị trong `.ui-dialog`, control **Trích Xuất Dữ Liệu** không còn được expose để click lần hai.
+- Sau khi dialog đóng bằng **Thoát**, toolbar mới được expose lại.
+- `pageToken` của snapshot trước khi mở dialog trở thành stale; không được tái sử dụng để bấm toolbar lần hai.
+- Radio `rdoPrintType` chỉ được thao tác khi nằm trong dialog thật; DOM radio orphan/ẩn không phải control hợp lệ.
+
+Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu → In → xác minh kết quả → Thoát → đọc lại UI xác nhận dialog đã đóng → mới được mở dialog tiếp theo**.
 
