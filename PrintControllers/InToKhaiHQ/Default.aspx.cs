@@ -591,7 +591,6 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
 
         string dh_ = @"select distinct c_donhang_id, sodh, container, soseal , discount, discount1, discount_hehang_value, c_nhapxuat_id, ten_cangbien from (" + sql_group + ") as tmp order by container asc, sodh asc";
         DataTable data_dh = mdbc.GetData(dh_);
-        var pieceCountBySet = AncoPrintProductHelper.LoadPieceCountMap();
 
         int g_line = 0;
         int r = rowVNN;
@@ -646,7 +645,6 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                 select 
                     ma_sanpham, ma_sanpham_khach, noofpack, soluong, gia, thanhtien, l1, w1, h1, l2, w2, h2,
 					mota_tiengviet, ten_dvt, sl_outer, sl_outer_dg, dvt_outer, cbm, nkg, sl_inner, sl_outer, hscode,
-                    chucnang_tv, chungloai_tv, kieudang_tv, phukien_tv, bocai_tv, l_cm, w_cm, h_cm,
 				    case 
                         when sl_inner > 1 then round((((l1+w1)*(w1 + h1) / 5400 ) * sl_outer / sl_inner ) * noofpack + nkg, 2)
 						else round(( ((l2+w2)*(w2+h2)) / 5400) * noofpack + nkg, 2)
@@ -658,9 +656,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
 					    dpk.mota_tiengviet, dvt.ten_dvt, mdg.sl_outer as sl_outer_dg, 
 					    (select ten_dvt from md_donvitinh where md_donvitinh_id = mdg.dvt_outer) as dvt_outer,		
 					    case when cdd.sl_outer = 0 then 0 else (round((cdd.l2 * cdd.h2 * cdd.w2/1000000 * dpk.soluong/cdd.sl_outer), 3)) end as cbm,
-					    (sp.trongluong*dpk.soluong) as nkg, cdd.sl_inner, cdd.sl_outer, hsc.hscode,
-                        cn.ten_tv as chucnang_tv, cl.tv_ngan as chungloai_tv, kd.ten_tv as kieudang_tv,
-                        pk.tv_ngan as phukien_tv, bc.tv_ngan as bocai_tv, sp.l_cm, sp.w_cm, sp.h_cm
+					    (sp.trongluong*dpk.soluong) as nkg, cdd.sl_inner, cdd.sl_outer, hsc.hscode
 					from c_dongpklinv dpk 
                         left join md_sanpham sp on dpk.md_sanpham_id = sp.md_sanpham_id
 						left join c_dongnhapxuat cdnx on dpk.c_dongnhapxuat_id = cdnx.c_dongnhapxuat_id
@@ -668,11 +664,6 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
 						left join md_donvitinhsanpham dvt on dvt.md_donvitinhsanpham_id = sp.md_donvitinhsanpham_id
 						left join md_donggoi mdg on cdd.md_donggoi_id = mdg.md_donggoi_id
                         left join md_hscode hsc on hsc.md_hscode_id = sp.md_hscode_id
-                        left join md_chucnang cn on cn.md_chucnang_id = sp.md_chucnang_id
-                        left join md_chungloai cl on cl.md_chungloai_id = sp.md_chungloai_id
-                        left join md_kieudang kd on kd.md_kieudang_id = sp.md_kieudang_id
-                        left join md_phukien pk on pk.md_phukien_id = sp.md_phukien_id
-                        left join md_bocai bc on bc.code_bc = substring(sp.ma_sanpham, 10, 2) and isnull(bc.hoatdong, 1) = 1
 					where dpk.c_donhang_id = '{g_it["c_donhang_id"]}'
 						and c_packinginvoice_id = '{c_pkivn_id}'
 						and cdnx.c_nhapxuat_id = '{g_it["c_nhapxuat_id"]}'
@@ -704,7 +695,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                 ir.CreateCell(1).SetCellValue(g_dt["ma_sanpham_khach"].ToString());
                 ir.GetCell(1).CellStyle = styleBorder12;
 
-                ir.CreateCell(2).SetCellValue(AncoPrintProductHelper.BuildCustomsDescription(g_dt));
+                ir.CreateCell(2).SetCellValue(g_dt["mota_tiengviet"].ToString());
                 ir.GetCell(2).CellStyle = styleBorder12;
 
                 ir.CreateCell(3).SetCellValue(g_dt["hscode"].ToString());
@@ -731,7 +722,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                 //ir.CreateCell(9).SetCellValue(isNumber ? bocai.ToNullableInt().Value : 1);
                 //ir.GetCell(9).CellStyle = styleNumber0Border12;
 
-                int slCaiChoTungMaHang = AncoPrintProductHelper.GetPiecesPerProduct(msp, pieceCountBySet);
+                int slCaiChoTungMaHang = LaySLCaiChoTungMaHang(msp);
                 ir.CreateCell(9).SetCellValue(slCaiChoTungMaHang); 
                 ir.GetCell(9).CellStyle = styleNumber0Border12;
 
