@@ -286,3 +286,14 @@ Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu →
 - Workflow/parser tạm chỉ dùng để nghiệm thu đã được xóa sau khi PASS.
 
 **Kết luận:** sau khi Azure production được trả về trạng thái trước thay đổi, bản localhost/test vẫn PASS đầy đủ smoke regression UI + DB test + file export + source. Production vẫn **chưa triển khai** hạng mục này.
+
+
+## Cleanup dialog/popup sau export — 2026-12-07
+
+- Thực nghiệm live tại `NGHIỆP VỤ → CHỨNG TỪ XK`: sau khi mở **Trích Xuất Dữ Liệu**, chọn **In Danh Mục Khai Hải Quan (Mẫu 2)** và bấm **In**, modal `Trích Xuất Dữ Liệu` có thể vẫn còn mở; bắt buộc bấm **Thoát** và đọc lại controls để xác nhận modal đã biến mất.
+- Không được kết luận cleanup sạch chỉ vì `browser.popup.close` trả `BLANK_CHILD_POPUP_NOT_FOUND`. Ảnh người dùng đã chứng minh trước đó có nhiều Chrome window `Không tên...` còn nằm ở taskbar dù action cũ không nhận diện.
+- Windows AI Bridge đã bổ sung hai lớp cleanup:
+  1. Extension `0.10.12`: `browser.popup.close` nhận direct/orphan export windows dạng `about:blank`, `chrome://print` và `PrintControllers` khi có tiêu đề rỗng/`Không tên`/`Untitled`.
+  2. Windows Agent action `browser.chrome.close-untitled-windows`: fixed-purpose UI Automation, chỉ đóng top-level Chrome window có title chính xác `Không tên` hoặc `Untitled` (kèm hậu tố Google Chrome nếu có), không focus/activate Chrome và không nhận tham số tùy ý.
+- Khi fix được cài xong, action interactive trả `UNTITLED_CHROME_WINDOWS_NOT_FOUND` với `matched=0, closed=0, remaining=0`, tức tại thời điểm kiểm tra cuối không còn window thuộc mẫu này để đóng. Vì vậy **không được ghi rằng fix đã trực tiếp đóng 3 cửa sổ trong ảnh**; chỉ ghi đúng rằng ảnh chứng minh cleanup cũ thiếu, fix mới đã được cài/test, và trạng thái cuối không còn cửa sổ phù hợp.
+- Cleanup cuối của lượt nghiệm thu: modal đã đóng; `grid_ds_ctxkNV` = **20 rows, 0 selected**; detail = **9 rows, 0 selected**; `desktop.excel.inspect` → `EXCEL_NOT_RUNNING`; Bridge `pendingJobs=0`.
