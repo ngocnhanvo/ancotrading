@@ -170,3 +170,32 @@ Tổng: **87 mục B** trong 6 menu A được nhìn thấy tại phiên hiện 
 ### Khảo sát in chứng từ theo báo giá 02/12/2026
 
 Đã trực tiếp click và xác minh trên Chrome test: Nghiệp vụ → CHỨNG TỪ XK (`grid_ds_ctxkNV` → `grid_ds_ctxkDHNV`, 20 → 9 dòng hiển thị), Kế toán → HÓA ĐƠN (`grid_ds_hoadon` → `grid_ds_chitiethoadon`, 20 → 9), Nghiệp vụ → P/O (`grid_ds_po` → `grid_ds_chitietpo`, 20 → 9), Phát triển sản phẩm → HÀNG HÓA (`grid_ds_sanpham` → `grid_ds_quycachdonggoi`, 20 → 2), Hệ thống → QUY TẮC MÔ TẢ và Q/T BỘ CÁI (`grid_ds_bocai`). Chi tiết bằng chứng nguồn, mapping in, case chưa nghiệm thu và vấn đề extension xem tại [`ANCOTRADING_CUSTOMS_PRINT_SURVEY_2026-12-02.md`](ANCOTRADING_CUSTOMS_PRINT_SURVEY_2026-12-02.md). Chưa đọc file .xls, không suy đoán nội dung từ chỉ số lượng dòng.
+
+## Nghiệm thu live báo giá Chứng từ + Kế toán — 2026-12-07
+
+**Môi trường kiểm tra:** `http://localhost/ancotrading/`, Chrome tab đã giao cho Windows AI Bridge; source đối chiếu `ngocnhanvo/ancotrading@master`, commit chức năng `8af7990120c3b838de7e03e1351a3eba5ee44ed5`. Các `controlId/pageToken` của phiên kiểm tra không được tái sử dụng.
+
+### Nghiệp vụ → CHỨNG TỪ XK
+
+- Điều hướng live: click menu A **NGHIỆP VỤ** → module B **CHỨNG TỪ XK** → chọn một dòng master `grid_ds_ctxkNV` → **Trích Xuất Dữ Liệu**.
+- Popup live đã xác nhận có **In Tờ Khai Hải Quan** và **In Danh Mục Khai Hải Quan (Mẫu 2)**. Cả hai đã được bấm xuất thật trong phiên 2026-12-07.
+- File Tờ khai tải xuống được đọc bằng NPOI và xác nhận diễn giải theo dạng mới, ví dụ ghép chức năng/chủng loại/kiểu dáng, kích thước và hậu tố `hàng mới 100% không nhãn hiệu`.
+- File Danh mục Mẫu 2 xác nhận header **Tổng số lượng cái**, print area tới cột I và giá trị số lượng cái hợp lệ. Dữ liệu mẫu đơn vị Cái khớp số lượng DB.
+- Đối chiếu DB test `ancotrading.01.12.26`: `md_bo` có các cấu hình `X1` thuộc `S4/S5/S6`; số dòng bộ được đọc trực tiếp để phục vụ quy đổi. Không suy rộng số lượng cái của một mã nếu chưa đối chiếu cấu hình bộ thật.
+- Where implemented: `App_Code/AncoPrintProductHelper.cs`, `PrintControllers/InToKhaiHQ/Default.aspx.cs`, `PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs`.
+
+### Kế toán → HÓA ĐƠN
+
+- Điều hướng live: click menu A **KẾ TOÁN** → module B **HÓA ĐƠN** → tick đúng một checkbox master `grid_ds_hoadon` → **Trích Xuất Dữ Liệu**.
+- Source `inc-hoadon.aspx` xác nhận khi mở dialog, radio mặc định là **In thông tin hóa đơn** (`print_TTHD`); nút **In** mở `PrintControllers/More/print_TTHD.aspx?id=<selarrrow>`.
+- Đã bấm **In** thật và file mới `Bảng thông tin xuất hóa đơn.xls` được tạo. NPOI đọc các dòng sản phẩm và xác nhận diễn giải thực tế `Chậu bột đá poly`.
+- Đối chiếu DB test cho cùng nhóm mã: `md_chucnang.ten_tv = Chậu`, `md_chungloai.tv_ngan = " bột đá poly"`, phụ kiện rỗng; kết quả ghép khớp chính xác file xuất.
+- Where implemented: `PrintControllers/More/print_TTHD.aspx.cs`, `PrintControllers/More/print_TTHDVND.aspx.cs`, `App_Code/AncoPrintProductHelper.cs`.
+
+### Tốc độ Windows AI Bridge đã đo trong phiên
+
+- `browser.bridge.status`: khoảng 1 giây.
+- Các thao tác `browser.click` và `browser.controls` liên tiếp: thường khoảng 1–3 giây/lệnh theo timestamp GitHub.
+- Mở file Excel bằng helper desktop chậm hơn, khoảng 4 giây; việc đọc trực tiếp file bằng NPOI trên self-host phù hợp hơn cho nghiệm thu nội dung.
+- Luồng UI dùng tab đã ghim ở background; không reload extension, không activate tab, không focus cửa sổ Chrome trong luồng nghiệm thu bình thường.
+
