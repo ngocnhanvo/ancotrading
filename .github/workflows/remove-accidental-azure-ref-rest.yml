@@ -1,0 +1,93 @@
+name: Remove accidental Azure master ref via REST
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/remove-accidental-azure-ref-rest.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anco-remove-accidental-azure-ref-rest
+  cancel-in-progress: false
+
+jobs:
+  rewrite-ref:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+      OLD_SHA: 9165fd57b4676bee5bdbfa52ebdaac53a5e48a80
+      NEW_SHA: a1f49e314545a1eb96a5414031bcb7c59c206f18
+      API: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_apis/git/repositories/AncoTrading/refs
+    steps:
+      - name: CAS update Azure master ref backward
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT" || { echo "Azure PAT missing"; exit 1; }
+
+          auth="$(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          before="$(curl -fsS -H "Authorization: Basic $auth" "$API?filter=heads/master&api-version=7.1")"
+          python3 - "$OLD_SHA" <<'PY' <<<"$before"
+          import json,sys
+          expected=sys.argv[1]
+          data=json.load(sys.stdin)
+          vals=data.get("value",[])
+          if len(vals)!=1:
+              raise SystemExit("Expected exactly one master ref")
+          current=vals[0]["objectId"]
+          print("AZURE_CURRENT="+current)
+          if current!=expected:
+              raise SystemExit("Azure master changed; refusing ref rewrite")
+          PY
+
+          body="$(python3 - <<'PY'
+          import json,os
+          print(json.dumps([{
+            "name":"refs/heads/master",
+            "oldObjectId":os.environ["OLD_SHA"],
+            "newObjectId":os.environ["NEW_SHA"]
+          }]))
+          PY
+          )"
+
+          response="$(curl -fsS -X POST             -H "Authorization: Basic $auth"             -H "Content-Type: application/json"             --data "$body"             "$API?api-version=7.1")"
+          printf '%s\n' "$response" > "$RUNNER_TEMP/ref-update.json"
+
+          python3 - "$NEW_SHA" "$OLD_SHA" "$RUNNER_TEMP/ref-update.json" <<'PY'
+          import json,sys
+          expected,old,path=sys.argv[1:4]
+          data=json.load(open(path,encoding="utf-8"))
+          vals=data.get("value",[])
+          if len(vals)!=1:
+              raise SystemExit("Unexpected Azure ref update response")
+          item=vals[0]
+          print("UPDATE_SUCCESS",item.get("success"))
+          print("NEW_OBJECT_ID",item.get("newObjectId"))
+          print("OLD_OBJECT_ID",item.get("oldObjectId"))
+          if item.get("success") is not True:
+              raise SystemExit("Azure ref update rejected: "+str(item.get("customMessage") or item.get("updateStatus")))
+          if item.get("newObjectId")!=expected or item.get("oldObjectId")!=old:
+              raise SystemExit("Azure ref update returned unexpected IDs")
+          PY
+
+          after="$(curl -fsS -H "Authorization: Basic $auth" "$API?filter=heads/master&api-version=7.1")"
+          python3 - "$NEW_SHA" "$OLD_SHA" <<'PY' <<<"$after"
+          import json,sys
+          expected,accidental=sys.argv[1:3]
+          data=json.load(sys.stdin)
+          vals=data.get("value",[])
+          if len(vals)!=1:
+              raise SystemExit("Expected exactly one master ref after update")
+          current=vals[0]["objectId"]
+          print("AZURE_AFTER="+current)
+          if current!=expected:
+              raise SystemExit("Azure master did not move to restore SHA")
+          if current==accidental:
+              raise SystemExit("Accidental SHA is still master")
+          print("AZURE_MASTER_REF_RESTORED")
+          PY
