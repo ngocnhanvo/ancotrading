@@ -1,0 +1,108 @@
+name: TEMP acceptance customs DB test read-only
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/tmp-accept-customs-db-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check 'pymssql==2.3.7'
+      - name: Read-only verify current UI case on TEST DB only
+        shell: bash
+        env:
+          SQL_SERVER: ${{ secrets.ANCOTRADING_SQL_SERVER }}
+          SQL_DATABASE: ${{ secrets.ANCOTRADING_SQL_DATABASE }}
+          SQL_USER: ${{ secrets.ANCOTRADING_SQL_USER }}
+          SQL_PASSWORD: ${{ secrets.ANCOTRADING_SQL_PASSWORD }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os, sys, pymssql
+          expected_db = "ancotrading.01.12.26"
+          target = "NY 00310-26"
+          required=("SQL_SERVER","SQL_DATABASE","SQL_USER","SQL_PASSWORD")
+          if any(not os.getenv(k) for k in required):
+              raise SystemExit("MISSING_SQL_SECRETS")
+          host=os.environ["SQL_SERVER"].strip(); port=None
+          if "," in host and host.rsplit(",",1)[1].isdigit():
+              host,port=host.rsplit(",",1); port=int(port)
+          kw=dict(server=host,user=os.environ["SQL_USER"],password=os.environ["SQL_PASSWORD"],
+                  database=os.environ["SQL_DATABASE"],login_timeout=12,timeout=20,
+                  autocommit=True,as_dict=True)
+          if port: kw["port"]=str(port)
+          with pymssql.connect(**kw) as con:
+              with con.cursor() as c:
+                  c.execute("SELECT DB_NAME() AS db")
+                  db=c.fetchone()["db"]
+                  print("DB_NAME:",db)
+                  if db != expected_db:
+                      print("RESULT: WRONG_DB_GUARD_STOP")
+                      raise SystemExit(20)
+                  c.execute("SELECT c_packinginvoice_id FROM dbo.c_packinginvoice WHERE so_inv=%s",(target,))
+                  invs=c.fetchall()
+                  print("INVOICE_MATCHES:",len(invs))
+                  if len(invs)!=1:
+                      raise SystemExit("TARGET_INVOICE_NOT_UNIQUE")
+                  inv_id=invs[0]["c_packinginvoice_id"]
+                  c.execute("""
+                    SELECT
+                      sp.ma_sanpham,
+                      CAST(dpk.soluong AS decimal(18,3)) AS soluong,
+                      SUBSTRING(sp.ma_sanpham,10,2) AS set_code,
+                      ISNULL(bc.tv_ngan,'') AS unit_label,
+                      ISNULL(cn.ten_tv,'') AS chucnang_tv,
+                      ISNULL(cl.tv_ngan,'') AS chungloai_tv,
+                      ISNULL(kd.ten_tv,'') AS kieudang_tv,
+                      ISNULL(pk.tv_ngan,'') AS phukien_tv,
+                      dbo.taoKichThuocSP(sp.md_sanpham_id) AS kichthuoc_sp,
+                      ISNULL(pc.piece_count,0) AS piece_count
+                    FROM dbo.c_dongpklinv dpk
+                    LEFT JOIN dbo.c_dongnhapxuat cdnx ON dpk.c_dongnhapxuat_id=cdnx.c_dongnhapxuat_id
+                    LEFT JOIN dbo.c_dongdonhang cdd ON cdnx.c_dongdonhang_id=cdd.c_dongdonhang_id
+                    LEFT JOIN dbo.md_sanpham sp ON cdd.md_sanpham_id=sp.md_sanpham_id
+                    LEFT JOIN dbo.md_chucnang cn ON cn.md_chucnang_id=sp.md_chucnang_id
+                    LEFT JOIN dbo.md_chungloai cl ON cl.md_chungloai_id=sp.md_chungloai_id
+                    LEFT JOIN dbo.md_kieudang kd ON kd.md_kieudang_id=sp.md_kieudang_id
+                    LEFT JOIN dbo.md_phukien pk ON pk.md_phukien_id=sp.md_phukien_id
+                    OUTER APPLY (SELECT TOP 1 tv_ngan FROM dbo.md_bocai WHERE code_bc=SUBSTRING(sp.ma_sanpham,10,2)) bc
+                    OUTER APPLY (
+                      SELECT COUNT(d.md_bo_chitiet_id) AS piece_count
+                      FROM dbo.md_bo b
+                      LEFT JOIN dbo.md_bo_chitiet d ON d.md_bo_id=b.md_bo_id
+                      WHERE b.ma_bo=SUBSTRING(sp.ma_sanpham,10,2)
+                    ) pc
+                    WHERE dpk.c_packinginvoice_id=%s
+                    ORDER BY sp.ma_sanpham
+                  """,(inv_id,))
+                  rows=c.fetchall()
+                  print("DETAIL_ROWS:",len(rows))
+                  for i,r in enumerate(rows,1):
+                      unit=(r["unit_label"] or "").strip()
+                      pieces=1 if unit.lower()=="cái" else (int(r["piece_count"] or 0) or 1)
+                      qty=float(r["soluong"])
+                      total=qty*pieces
+                      desc=" ".join(x.strip() for x in [
+                          r["chucnang_tv"] or "", r["chungloai_tv"] or "", r["kieudang_tv"] or ""
+                      ] if x and x.strip())
+                      if (r["phukien_tv"] or "").strip():
+                          desc=(desc+" + "+r["phukien_tv"].strip()).strip()
+                      if unit and unit.lower()!="cái":
+                          desc=(desc+" "+unit.lower()).strip()
+                      if (r["kichthuoc_sp"] or "").strip():
+                          desc=(desc+" KT "+r["kichthuoc_sp"].strip()).strip()
+                      desc=(desc+" hàng mới 100% không nhãn hiệu").strip()
+                      print("ROW|%d|%s|qty=%s|set=%s|unit=%s|pieces=%d|total=%s|desc=%s" %
+                            (i,r["ma_sanpham"],qty,r["set_code"],unit,pieces,total,desc))
+                  print("RESULT: TEST_DB_READ_ONLY_ACCEPTANCE_OK")
+          PY
