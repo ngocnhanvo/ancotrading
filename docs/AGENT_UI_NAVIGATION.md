@@ -205,7 +205,7 @@ Sau khi hoàn tất một lượt test, đóng popup/dialog `Trích Xuất Dữ 
 
 **Bổ sung thực nghiệm 2026-12-07:** thao tác export AncoTrading có thể để lại một **cửa sổ Chrome riêng `about:blank`** dù dialog trong trang đã được đóng bằng **Thoát**. Vì vậy cleanup không được dừng ở việc đóng dialog DOM; phải kiểm tra và dọn cả cửa sổ con do lượt export tạo ra. Trường `pdfChildWindows` trong `browser.bridge.status` chỉ theo dõi child-window PDF của Anco1, nên giá trị `0` **không phải bằng chứng** rằng AncoTrading không còn popup.
 
-Windows AI Bridge `stable-agent` đã bổ sung action hẹp `browser.popup.close` để cleanup: ưu tiên cửa sổ `about:blank` có opener là tab project đã ghim; nếu opener không còn, chỉ cho phép đóng khi có **duy nhất một** cửa sổ khác với tab project và cửa sổ đó chỉ có **một tab `about:blank`**. Trường hợp mơ hồ phải từ chối, không đóng cửa sổ người dùng. Action không activate tab hay focus Chrome.
+Windows AI Bridge `stable-agent` từ extension **0.10.11** mở rộng action hẹp `browser.popup.close`: với **direct child window** có opener là tab project đã ghim, chỉ nhận các cửa sổ export an toàn gồm `about:blank`, `chrome://print` / `edge://print`, hoặc URL cùng site nằm dưới `/PrintControllers/`; có thể đóng nhiều direct child an toàn trong một lần (tối đa 8). Nếu mất opener metadata, fallback vẫn fail-closed: chỉ đóng khi có **duy nhất một** cửa sổ khác và cửa sổ đó chỉ có một tab `about:blank`. Action không activate tab hay focus Chrome. Full Bridge test sau thay đổi: **131 tests, 0 fail**.
 
 Trong lượt nghiệm thu 2026-12-07, các file export được đọc **trực tiếp, read-only bằng NPOI/FileStream**; Microsoft Excel không được mở và `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`. `grid_ds_hoadon` đã được bỏ chọn và đọc lại xác nhận `0 selected`. Tuy nhiên ảnh kiểm tra sau đó cho thấy cửa sổ Chrome `about:blank` vẫn còn ở thời điểm đó, nên kết luận cleanup trước đó là **chưa đầy đủ** và đã được sửa quy trình như trên.
 ### Guard dialog in — tránh mở chồng dialog
@@ -220,6 +220,8 @@ Windows AI Bridge từ extension **0.10.10** xử lý theo nguyên tắc:
 - Radio `rdoPrintType` chỉ được thao tác khi nằm trong dialog thật; DOM radio orphan/ẩn không phải control hợp lệ.
 
 Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu → In → xác minh kết quả → Thoát → đọc lại UI xác nhận dialog đã đóng → mới được mở dialog tiếp theo**.
+
+**Regression cleanup sau phản hồi người dùng 2026-12-07:** thao tác lại live trên **NGHIỆP VỤ → CHỨNG TỪ XK**, chọn một master, mở **Trích Xuất Dữ Liệu**, chọn **In Danh Mục Khai Hải Quan (Mẫu 2)** và bấm **In**. Ngay sau khi in, `browser.controls` vẫn còn expose hai nút **In** và **Thoát**, tức dialog DOM **vẫn đang mở**; `browser.popup.close` lúc này trả `BLANK_CHILD_POPUP_NOT_FOUND`, nên không được dùng kết quả đó thay cho việc đóng dialog. Bắt buộc bấm **Thoát**, rồi đọc lại UI và chỉ chấp nhận cleanup khi nút **In/Thoát** của dialog đã biến mất. Lượt này sau **Thoát**: master được trả về **20 rows, 0 selected**, Excel `EXCEL_NOT_RUNNING`, popup `BLANK_CHILD_POPUP_NOT_FOUND`, Bridge `pendingJobs=0`.
 
 
 
