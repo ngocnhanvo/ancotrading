@@ -255,3 +255,17 @@ Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu →
 - `browser.bridge.status`: `pendingJobs=0`, Chrome client `ancotrading` hoạt động bình thường.
 
 **Kết luận nghiệm thu:** coverage UI + file export + source + DB cho hàng Cái, S/L/B, X1–X6 và có/không phụ kiện đã đạt trên môi trường test. Không có thay đổi/deploy Azure production trong lượt nghiệm thu này.
+
+
+## Tái xác minh sau khi hoàn tác Azure production — 2026-12-07
+
+**Phạm vi:** chỉ GitHub/local test; **không triển khai hoặc thay đổi Azure production**.
+
+- Windows AI Bridge hiện hành kết nối đúng tab ghim `http://localhost/ancotrading/`; `browser.bridge.status` trả `BROWSER_RELAY_RUNNING`, `pendingJobs=0`.
+- UI được thao tác lại trong lượt xác minh: tại **NGHIỆP VỤ → CHỨNG TỪ XK**, lọc `NY 00085-23`, chọn đúng 1 master; detail live đọc được các dòng gồm `52-00600-L4-01 = 12`, `52-01300-S2-01 = 8`, `84-00100-S4-01 = 4`, `84-04500-L5-01 = 2` và các dòng liên quan.
+- Mở lại **Trích Xuất Dữ Liệu** trên UI thật, xác nhận dialog hiện cả **In Tờ Khai Hải Quan** và **In Danh Mục Khai Hải Quan (Mẫu 2)**; sau đó đóng bằng **Thoát**. Không export lại file vì 5 file source nghiệp vụ hiện tại được xác minh blob-identical với commit chức năng đã nghiệm thu `8af7990120c3b838de7e03e1351a3eba5ee44ed5`.
+- Năm file giữ nguyên byte-for-byte: `App_Code/AncoPrintProductHelper.cs`, `InDanhMucKhaiHQ02/Default.aspx.cs`, `InToKhaiHQ/Default.aspx.cs`, `print_TTHD.aspx.cs`, `print_TTHDVND.aspx.cs`.
+- SQL test được chạy lại bằng workflow **Customs Bundle Local SQL Test**, chỉ SELECT. Kết quả hiện tại: X1 `[2,2,2]`, X2 `[2,2]`, X3 `[2]`, X4 `[3,3]`, X5 `[3]`, X6 `[4]`; `RESULT: BUNDLE_COUNTS_PASS`.
+- Cleanup cuối lượt: filter đã xóa; `grid_ds_ctxkNV` trở lại **20 rows, 0 selected**; `browser.popup.close` → `BLANK_CHILD_POPUP_NOT_FOUND`; `desktop.excel.inspect` → `EXCEL_NOT_RUNNING`; Bridge `pendingJobs=0`.
+
+**Kết luận:** chức năng Chứng từ/Hóa đơn vẫn đạt trạng thái nghiệm thu trên local test sau khi hoàn tác thay đổi Azure. Production Azure vẫn chưa triển khai hạng mục này.
