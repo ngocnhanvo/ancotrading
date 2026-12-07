@@ -267,7 +267,7 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 
 ## Chứng từ xuất khẩu / Hóa đơn — diễn giải tiếng Việt và quy đổi tổng số lượng cái
 
-**Status: Confirmed (nghiệm thu 2026-12-07, production Azure master 9165fd57b4676bee5bdbfa52ebdaac53a5e48a80)**
+**Status: Confirmed (nghiệm thu test 2026-12-07; chưa triển khai production Azure)**
 
 ### Danh mục / Tờ khai hải quan
 
