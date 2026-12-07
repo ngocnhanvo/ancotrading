@@ -303,10 +303,10 @@ Quy trình nghiệm thu chuẩn: **mở đúng một dialog → chọn mẫu →
 
 Sau khi bấm **In** từ dialog **Trích Xuất Dữ Liệu**, không kết luận “đã sạch” chỉ từ một lớp kiểm tra. Thứ tự xác minh đã kiểm chứng:
 
-1. Đọc lại `browser.controls`: dialog đã đóng khi không còn control **In/Thoát** và lại thấy `printmenu: Trích Xuất Dữ Liệu`.
+1. Sau khi bấm **In**, phải đọc lại `browser.controls`. Thực nghiệm lại lúc 23:34 2026-12-07 cho thấy dialog **không tự đóng**: các control **In/Thoát** vẫn còn. Vì vậy cleanup bắt buộc phải click **Thoát** bằng `controlId/pageToken` mới nhất, rồi đọc lại UI; chỉ khi không còn **In/Thoát** và lại thấy `printmenu: Trích Xuất Dữ Liệu` mới được xem dialog đã đóng.
 2. Gọi `browser.popup.close` để dọn child popup/tab mà Chrome extension nhận diện được. Kết quả `BLANK_CHILD_POPUP_NOT_FOUND` chỉ có nghĩa **extension không thấy popup thuộc scope này**, không đại diện cho desktop/taskbar.
 3. Gọi `browser.chrome.close-untitled-windows` để dọn top-level Chrome window tiêu đề chính xác `Không tên`/`Untitled` (hoặc hậu tố `- Google Chrome`). Action này fixed-purpose, không nhận selector/path/title tùy ý. Trạng thái sạch phải có `remaining=0`; nếu không có cửa sổ thì trả `UNTITLED_CHROME_WINDOWS_NOT_FOUND` với `matched=0, closed=0, remaining=0`.
 4. Nếu đã đọc file export bằng Excel, gọi `desktop.excel.inspect` và chỉ kết luận sạch khi Excel không còn workbook do lượt test mở; ưu tiên parser read-only để khỏi mở Excel.
 5. Xóa filter test và đưa master grid về **0 selected** trước khi kết thúc.
 
-Regression mới sau Bridge extension `0.10.12`: Mẫu 2 được in lại trên tab ghim; sau thao tác, `browser.controls` trở về `Trích Xuất Dữ Liệu`, master `grid_ds_ctxkNV` về **20 rows, 0 selected**, `browser.chrome.close-untitled-windows` trả `matched=0, closed=0, remaining=0`, `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`, Bridge `pendingJobs=0`.
+Regression mới sau Bridge extension `0.10.12`: Mẫu 2 được in lại trên tab ghim. Ngay sau click **In**, `browser.controls` vẫn còn **In/Thoát** — modal không tự đóng. Agent phải click **Thoát** rõ ràng; sau đó `browser.controls` mới trở về `Trích Xuất Dữ Liệu`. Cleanup cuối: master `grid_ds_ctxkNV` về **20 rows, 0 selected**, `browser.chrome.close-untitled-windows` trả `matched=0, closed=0, remaining=0`, `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`, Bridge `pendingJobs=0`.
