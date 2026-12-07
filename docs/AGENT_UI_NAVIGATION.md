@@ -203,5 +203,9 @@ Tổng: **87 mục B** trong 6 menu A được nhìn thấy tại phiên hiện 
 
 Sau khi hoàn tất một lượt test, đóng popup/dialog `Trích Xuất Dữ Liệu` hoặc dialog con đã mở bằng nút **Thoát** nếu còn hiện; bỏ tick các dòng master chỉ được chọn để nghiệm thu; nếu đã mở Excel để xem file export thì đóng workbook/cửa sổ Excel do lượt test mở. Ưu tiên đọc `.xls` trực tiếp bằng NPOI khi chỉ cần xác minh nội dung để tránh mở Excel không cần thiết. Không đóng tab AncoTrading đã ghim và không đóng workbook có sẵn của người dùng.
 
-Phiên 2026-12-07 đã kiểm tra cleanup lại: `browser.bridge.status` báo child popup count = 0, `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`; `grid_ds_hoadon` được bỏ chọn và đọc lại xác nhận `0 selected`.
+**Bổ sung thực nghiệm 2026-12-07:** thao tác export AncoTrading có thể để lại một **cửa sổ Chrome riêng `about:blank`** dù dialog trong trang đã được đóng bằng **Thoát**. Vì vậy cleanup không được dừng ở việc đóng dialog DOM; phải kiểm tra và dọn cả cửa sổ con do lượt export tạo ra. Trường `pdfChildWindows` trong `browser.bridge.status` chỉ theo dõi child-window PDF của Anco1, nên giá trị `0` **không phải bằng chứng** rằng AncoTrading không còn popup.
+
+Windows AI Bridge `stable-agent` đã bổ sung action hẹp `browser.popup.close` để cleanup: ưu tiên cửa sổ `about:blank` có opener là tab project đã ghim; nếu opener không còn, chỉ cho phép đóng khi có **duy nhất một** cửa sổ khác với tab project và cửa sổ đó chỉ có **một tab `about:blank`**. Trường hợp mơ hồ phải từ chối, không đóng cửa sổ người dùng. Action không activate tab hay focus Chrome.
+
+Trong lượt nghiệm thu 2026-12-07, các file export được đọc **trực tiếp, read-only bằng NPOI/FileStream**; Microsoft Excel không được mở và `desktop.excel.inspect` trả `EXCEL_NOT_RUNNING`. `grid_ds_hoadon` đã được bỏ chọn và đọc lại xác nhận `0 selected`. Tuy nhiên ảnh kiểm tra sau đó cho thấy cửa sổ Chrome `about:blank` vẫn còn ở thời điểm đó, nên kết luận cleanup trước đó là **chưa đầy đủ** và đã được sửa quy trình như trên.
 
