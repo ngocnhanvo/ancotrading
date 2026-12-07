@@ -344,3 +344,26 @@ Regression mới sau Bridge extension `0.10.12`: Mẫu 2 được in lại trên
 - Workflow parser tạm đã được xóa sau khi PASS.
 
 **Kết luận:** hạng mục Kế toán — thay đổi cách ghép diễn giải hóa đơn đã PASS fresh regression UI + source + DB test + file XLS thật. Production Azure vẫn chưa triển khai hạng mục này.
+
+
+### Root cause cửa sổ `about:blank` khi in Mẫu 2 — 2026-12-07
+
+**Triệu chứng thực tế:** sau **Chứng từ XK → Trích Xuất Dữ Liệu → In Danh Mục Khai Hải Quan (Mẫu 2) → In**, Chrome có thể để lại một top-level window `Không tên - Google Chrome` tại URL `about:blank`.
+
+**Nguyên nhân gốc đã xác minh trong source:** `Views/chungtuxuatkhoNV/master.ascx` dùng:
+`window.open("PrintControllers/InDanhMucKhaiHQ02/?c_packinglist_id=...", "In Danh Mục Khai Hải Quan", ...)`.
+Trong khi endpoint `PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs` trả `Content-Type: application/vnd.ms-excel` và `Content-Disposition: attachment`. Chrome bắt đầu tải attachment nhưng popup đã được tạo không có trang để giữ lại, nên nó có thể tồn tại thành `about:blank`.
+
+**Fix:** riêng nhánh `printKhaiHQ02` đổi sang tải attachment bằng hidden iframe và xóa iframe sau 60 giây. Các loại print khác vẫn giữ `window.open()` vì có loại thực sự cần trang hiển thị. GitHub master commit chức năng: `1d8e0268d221675052cb0f80f4177b711dd643a4`.
+
+**Xác minh localhost:**
+- Patch local `D:\HeThongs\anco\hethong\Views\chungtuxuatkhoNV\master.ascx` có guard theo đúng block Mẫu 2 và kết thúc `RESULT=LOCAL_M2_NO_BLANK_FIX_READY`.
+- Module **NGHIỆP VỤ → CHỨNG TỪ XK** được nạp lại từ localhost sau patch.
+- Case test: master **20 rows / 1 selected**, detail **9 rows**.
+- Click **In** bằng flow mới lúc `2026-12-07T16:56:27Z`.
+- File thật mới xuất hiện: `DanhMucKhaiHaiQuan-12_7_2026 11_56_48 PM.xls`, `16384` bytes, `LastWriteTimeUtc=2026-12-07T16:56:48.3775578Z`, OLE magic `D0CF11E0A1B11AE1` → `RESULT=FRESH_M2_DOWNLOAD_OK`.
+- Sau test, dialog không còn, filter test đã xóa, master trở về **20 rows / 0 selected**, Excel `EXCEL_NOT_RUNNING`, Bridge `pendingJobs=0`.
+- Bridge extension được nâng `0.10.13` để nhận thêm trường hợp tabs API đặt title `about:blank`; installer chuẩn PASS. Tuy nhiên cửa sổ blank cũ người dùng đã thấy vẫn không xuất hiện trong scope Chrome/desktop session mà Bridge và self-host runner đọc được. Vì vậy **không được dùng** kết quả `BLANK_CHILD_POPUP_NOT_FOUND` hoặc runner count = 0 để khẳng định cửa sổ cũ trên desktop đã đóng.
+- Bằng chứng fix không phụ thuộc desktop count: code Mẫu 2 đã loại bỏ `window.open()` khỏi đúng nhánh tạo attachment, và file mới được tải thành công qua flow mới.
+
+**Ranh giới:** fix và nghiệm thu này chỉ ở GitHub/local test; **chưa triển khai Azure production**.
