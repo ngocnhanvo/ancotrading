@@ -210,7 +210,19 @@
                         else if (printType == 'printKhaiHQ02') {
                             kiemtra_packingINVDaChon();
                             printURL += "InDanhMucKhaiHQ02/";
-                            window.open(printURL + "?c_packinglist_id=" + pId, "In Danh Mục Khai Hải Quan", windowSize);
+
+                            // This endpoint returns an Excel attachment. Opening it in a
+                            // separate window leaves Chrome with an orphan about:blank
+                            // window after the download starts. Download through a hidden
+                            // iframe instead so the current UI stays in place and no blank
+                            // Chrome window is created.
+                            var downloadFrame = $('<iframe/>', {
+                                style: 'display:none'
+                            }).attr('src', printURL + "?c_packinglist_id=" + encodeURIComponent(pId))
+                              .appendTo('body');
+                            setTimeout(function () {
+                                downloadFrame.remove();
+                            }, 60000);
                         }
                         else if (printType == 'printBL') {
                             kiemtra_packingINVDaChon();
