@@ -62,6 +62,7 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
 
         HSSFWorkbook hssfworkbook = new HSSFWorkbook();
         ISheet s1 = hssfworkbook.CreateSheet("Sheet1");
+        Dictionary<string, int> pieceCountBySet = AncoPrintProductHelper.LoadPieceCountMap();
 
         IFont font12 = hssfworkbook.CreateFont();
         font12.FontHeightInPoints = 12;
@@ -321,6 +322,7 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
         s1.SetColumnWidth(5, 3500);
         s1.SetColumnWidth(6, 3500);
         s1.SetColumnWidth(7, 3500);
+        s1.SetColumnWidth(8, 3500);
 
 
         
@@ -370,7 +372,7 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
 
         s1.CreateRow(3).CreateCell(0).SetCellValue("DANH MỤC KHAI HẢI QUAN");
         s1.GetRow(3).GetCell(0).CellStyle = styleCenter18Bold;
-        s1.AddMergedRegion(new CellRangeAddress(3, 3, 0, 7));
+        s1.AddMergedRegion(new CellRangeAddress(3, 3, 0, 8));
         s1.GetRow(3).HeightInPoints = 30;
 
         s1.CreateRow(4).HeightInPoints = 0;
@@ -473,17 +475,20 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
         s1.GetRow(13).CreateCell(3).SetCellValue("Xuất sứ");
         s1.GetRow(13).GetCell(3).CellStyle = styleCenterBorder12Bold;
 
-        s1.GetRow(13).CreateCell(4).SetCellValue("Số lượng");
+        s1.GetRow(13).CreateCell(4).SetCellValue("S\u1ed1 l\u01b0\u1ee3ng");
         s1.GetRow(13).GetCell(4).CellStyle = styleCenterBorder12Bold;
 
-        s1.GetRow(13).CreateCell(5).SetCellValue("Đơn vị tính");
+        s1.GetRow(13).CreateCell(5).SetCellValue("T\u1ed5ng s\u1ed1 l\u01b0\u1ee3ng c\u00e1i");
         s1.GetRow(13).GetCell(5).CellStyle = styleCenterBorder12Bold;
 
-        s1.GetRow(13).CreateCell(6).SetCellValue("Đơn giá");
+        s1.GetRow(13).CreateCell(6).SetCellValue("\u0110\u01a1n v\u1ecb t\u00ednh");
         s1.GetRow(13).GetCell(6).CellStyle = styleCenterBorder12Bold;
 
-        s1.GetRow(13).CreateCell(7).SetCellValue("Thành tiền");
+        s1.GetRow(13).CreateCell(7).SetCellValue("\u0110\u01a1n gi\u00e1");
         s1.GetRow(13).GetCell(7).CellStyle = styleCenterBorder12Bold;
+
+        s1.GetRow(13).CreateCell(8).SetCellValue("Th\u00e0nh ti\u1ec1n");
+        s1.GetRow(13).GetCell(8).CellStyle = styleCenterBorder12Bold;
         
 
 
@@ -625,13 +630,17 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
             s1.GetRow(r).CreateCell(5).CellStyle = styleBorder12;
             s1.GetRow(r).CreateCell(6).CellStyle = styleBorder12;
             s1.GetRow(r).CreateCell(7).CellStyle = styleBorder12;
-            s1.AddMergedRegion(new CellRangeAddress(r, r, 0, 7));
+            s1.GetRow(r).CreateCell(8).CellStyle = styleBorder12;
+            s1.AddMergedRegion(new CellRangeAddress(r, r, 0, 8));
             s1.GetRow(r).HeightInPoints = 22;
 
             string sql_de = @"select ma_sanpham, hscode, soluong, gia, thanhtien, 'VIETNAM' as xuatxu,
-                                mota_tiengviet, ten_dvt
+                                mota_tiengviet, chucnang_tv, chungloai_tv, kieudang_tv, phukien_tv, bocai_tv, kichthuoc_sp, ten_dvt
                             from
                             (select sp.ma_sanpham, dpk.mota_tiengviet, hscode.hscode,
+                                cn.ten_tv as chucnang_tv, cl.tv_ngan as chungloai_tv, kd.ten_tv as kieudang_tv,
+                                pk.tv_ngan as phukien_tv, bc.tv_ngan as bocai_tv,
+                                dbo.taoKichThuocSP(sp.md_sanpham_id) as kichthuoc_sp,
 	                            dpk.soluong, dpk.gia, dpk.thanhtien,
 	                            dpk.mota_tienganh, dvt.mota as ten_dvt
                             from c_dongpklinv dpk
@@ -641,6 +650,11 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
                                     c_dongdonhang cdd on cdnx.c_dongdonhang_id = cdd.c_dongdonhang_id
                                 left join 
                                     md_sanpham sp on cdd.md_sanpham_id = sp.md_sanpham_id
+                                left join md_chucnang cn on cn.md_chucnang_id = sp.md_chucnang_id
+                                left join md_chungloai cl on cl.md_chungloai_id = sp.md_chungloai_id
+                                left join md_kieudang kd on kd.md_kieudang_id = sp.md_kieudang_id
+                                left join md_phukien pk on pk.md_phukien_id = sp.md_phukien_id
+                                outer apply (select top 1 tv_ngan from md_bocai where code_bc = substring(sp.ma_sanpham, 10, 2)) bc
                                 left join 
                                     md_donvitinhsanpham dvt on sp.md_donvitinhsanpham_id = dvt.md_donvitinhsanpham_id
 	                            left join 
@@ -660,13 +674,16 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
                 IRow ir = s1.CreateRow(r);
                 ir.CreateCell(0).SetCellValue(g_dt["ma_sanpham"].ToString());
                 //ir.CreateCell(1).SetCellValue(g_dt["ma_sanpham_khach"].ToString());
-                ir.CreateCell(1).SetCellValue(g_dt["mota_tiengviet"].ToString());
+                ir.CreateCell(1).SetCellValue(AncoPrintProductHelper.BuildCustomsDescription(g_dt));
                 ir.CreateCell(2).SetCellValue(g_dt["hscode"].ToString());
                 ir.CreateCell(3).SetCellValue(g_dt["xuatxu"].ToString());
-                ir.CreateCell(4).SetCellValue(double.Parse(g_dt["soluong"].ToString()));
-                ir.CreateCell(5).SetCellValue(g_dt["ten_dvt"].ToString());
-                ir.CreateCell(6).SetCellValue(double.Parse(g_dt["gia"].ToString()));
-                ir.CreateCell(7).SetCellValue(double.Parse(g_dt["thanhtien"].ToString()));
+                double soLuong = double.Parse(g_dt["soluong"].ToString());
+                int soCaiTrongBo = AncoPrintProductHelper.GetPiecesPerProduct(g_dt["ma_sanpham"].ToString(), pieceCountBySet, g_dt["bocai_tv"].ToString());
+                ir.CreateCell(4).SetCellValue(soLuong);
+                ir.CreateCell(5).SetCellValue(soLuong * soCaiTrongBo);
+                ir.CreateCell(6).SetCellValue(g_dt["ten_dvt"].ToString());
+                ir.CreateCell(7).SetCellValue(double.Parse(g_dt["gia"].ToString()));
+                ir.CreateCell(8).SetCellValue(double.Parse(g_dt["thanhtien"].ToString()));
 
                 //ir.CreateCell(15).SetCellValue(double.Parse(g_dt["soluong"].ToString()));
 
@@ -675,9 +692,10 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
                 ir.GetCell(2).CellStyle = styleBorder12;
                 ir.GetCell(3).CellStyle = styleBorder12;
                 ir.GetCell(4).CellStyle = styleNumber0Border12;
-                ir.GetCell(5).CellStyle = styleBorder12;
-                ir.GetCell(6).CellStyle = styleNumber0i00Border12;
+                ir.GetCell(5).CellStyle = styleNumber0Border12;
+                ir.GetCell(6).CellStyle = styleBorder12;
                 ir.GetCell(7).CellStyle = styleNumber0i00Border12;
+                ir.GetCell(8).CellStyle = styleNumber0i00Border12;
             }
             r++;
             int count = 0;
@@ -814,6 +832,8 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
         //s1.AddMergedRegion(new CellRangeAddress(r, r, 3, 7));
         //s1.GetRow(r).GetCell(3).CellStyle = styleCenter16Bold;
         //s1.GetRow(r).HeightInPoints = 22;
+
+        hssfworkbook.SetPrintArea(0, 0, 8, 0, r);
 
         return hssfworkbook;
     }

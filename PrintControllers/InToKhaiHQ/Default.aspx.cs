@@ -127,6 +127,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
 
         HSSFWorkbook hssfworkbook = new HSSFWorkbook();
         ISheet s1 = hssfworkbook.CreateSheet("Sheet1");
+        Dictionary<string, int> pieceCountBySet = AncoPrintProductHelper.LoadPieceCountMap();
 
         IFont font12 = hssfworkbook.CreateFont();
         font12.FontHeightInPoints = 12;
@@ -644,7 +645,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
             string sql_de = $@"
                 select 
                     ma_sanpham, ma_sanpham_khach, noofpack, soluong, gia, thanhtien, l1, w1, h1, l2, w2, h2,
-					mota_tiengviet, ten_dvt, sl_outer, sl_outer_dg, dvt_outer, cbm, nkg, sl_inner, sl_outer, hscode,
+					mota_tiengviet, chucnang_tv, chungloai_tv, kieudang_tv, phukien_tv, bocai_tv, kichthuoc_sp, ten_dvt, sl_outer, sl_outer_dg, dvt_outer, cbm, nkg, sl_inner, sl_outer, hscode,
 				    case 
                         when sl_inner > 1 then round((((l1+w1)*(w1 + h1) / 5400 ) * sl_outer / sl_inner ) * noofpack + nkg, 2)
 						else round(( ((l2+w2)*(w2+h2)) / 5400) * noofpack + nkg, 2)
@@ -653,7 +654,14 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                     select 
                         sp.ma_sanpham, cdd.ma_sanpham_khach, case when cdd.sl_outer = 0 then 0 else round(dpk.soluong/cdd.sl_outer, 1) end as noofpack ,
 					    dpk.soluong, dpk.gia, dpk.thanhtien, cdd.l2, cdd.w2, cdd.h2, cdd.l1, cdd.w1, cdd.h1,
-					    dpk.mota_tiengviet, dvt.ten_dvt, mdg.sl_outer as sl_outer_dg, 
+					    dpk.mota_tiengviet,
+                        cn.ten_tv as chucnang_tv,
+                        cl.tv_ngan as chungloai_tv,
+                        kd.ten_tv as kieudang_tv,
+                        pk.tv_ngan as phukien_tv,
+                        bc.tv_ngan as bocai_tv,
+                        dbo.taoKichThuocSP(sp.md_sanpham_id) as kichthuoc_sp,
+                        dvt.ten_dvt, mdg.sl_outer as sl_outer_dg,
 					    (select ten_dvt from md_donvitinh where md_donvitinh_id = mdg.dvt_outer) as dvt_outer,		
 					    case when cdd.sl_outer = 0 then 0 else (round((cdd.l2 * cdd.h2 * cdd.w2/1000000 * dpk.soluong/cdd.sl_outer), 3)) end as cbm,
 					    (sp.trongluong*dpk.soluong) as nkg, cdd.sl_inner, cdd.sl_outer, hsc.hscode
@@ -662,6 +670,11 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
 						left join c_dongnhapxuat cdnx on dpk.c_dongnhapxuat_id = cdnx.c_dongnhapxuat_id
 						left join c_dongdonhang cdd on cdnx.c_dongdonhang_id = cdd.c_dongdonhang_id
 						left join md_donvitinhsanpham dvt on dvt.md_donvitinhsanpham_id = sp.md_donvitinhsanpham_id
+                        left join md_chucnang cn on cn.md_chucnang_id = sp.md_chucnang_id
+                        left join md_chungloai cl on cl.md_chungloai_id = sp.md_chungloai_id
+                        left join md_kieudang kd on kd.md_kieudang_id = sp.md_kieudang_id
+                        left join md_phukien pk on pk.md_phukien_id = sp.md_phukien_id
+                        outer apply (select top 1 tv_ngan from md_bocai where code_bc = substring(sp.ma_sanpham, 10, 2)) bc
 						left join md_donggoi mdg on cdd.md_donggoi_id = mdg.md_donggoi_id
                         left join md_hscode hsc on hsc.md_hscode_id = sp.md_hscode_id
 					where dpk.c_donhang_id = '{g_it["c_donhang_id"]}'
@@ -695,7 +708,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                 ir.CreateCell(1).SetCellValue(g_dt["ma_sanpham_khach"].ToString());
                 ir.GetCell(1).CellStyle = styleBorder12;
 
-                ir.CreateCell(2).SetCellValue(g_dt["mota_tiengviet"].ToString());
+                ir.CreateCell(2).SetCellValue(AncoPrintProductHelper.BuildCustomsDescription(g_dt));
                 ir.GetCell(2).CellStyle = styleBorder12;
 
                 ir.CreateCell(3).SetCellValue(g_dt["hscode"].ToString());
@@ -722,7 +735,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                 //ir.CreateCell(9).SetCellValue(isNumber ? bocai.ToNullableInt().Value : 1);
                 //ir.GetCell(9).CellStyle = styleNumber0Border12;
 
-                int slCaiChoTungMaHang = LaySLCaiChoTungMaHang(msp);
+                int slCaiChoTungMaHang = AncoPrintProductHelper.GetPiecesPerProduct(msp, pieceCountBySet, g_dt["bocai_tv"].ToString());
                 ir.CreateCell(9).SetCellValue(slCaiChoTungMaHang); 
                 ir.GetCell(9).CellStyle = styleNumber0Border12;
 
@@ -1111,44 +1124,4 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
         font.FontHeightInPoints = size;
         return font;
     }
-
-    //#VoThanhSang
-    private int LaySLCaiChoTungMaHang(string maSanPham)
-    {
-        if (string.IsNullOrEmpty(maSanPham) || maSanPham.Length < 11)
-            return 1;
-
-        string ma = maSanPham.Substring(9, 2).ToUpper(); // vị trí 10 và 11
-
-        // 01 → 07 = 1
-        if (ma == "01" || ma == "02" || ma == "03" || ma == "04" || ma == "05" || ma == "06" || ma == "07")
-            return 1;
-
-        // S1-S7, B1-B7, L1-L7
-        if ((ma.StartsWith("S") || ma.StartsWith("B") || ma.StartsWith("L")) && ma.Length == 2)
-        {
-            int so;
-            if (int.TryParse(ma.Substring(1, 1), out so) && so >= 1 && so <= 7)
-                return so;
-        }
-
-        // X1-X6
-        switch (ma)
-        {
-            case "X1":
-            case "X2":
-            case "X3":
-                return 2;
-
-            case "X4":
-            case "X5":
-                return 3;
-
-            case "X6":
-                return 4;
-        }
-
-        return 1;
-    }
-    //EnVoThanhSang
 }

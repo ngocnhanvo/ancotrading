@@ -36,6 +36,7 @@ public partial class PrintControllers_More_print_TTHDVND : System.Web.UI.Page
         var sophieu = "";
         foreach (DataRow row in tbl.Rows)
         {
+            row["ten_sanpham"] = AncoPrintProductHelper.BuildInvoiceDescription(row);
             var giamgia = tbl.AsEnumerable().Select(s=> new { sophieu = s.Field<string>("sophieu"), gghd = s.Field<decimal>("gghd") }).Distinct().Sum(s => s.gghd);
             row["giamgia"] = giamgia;
 
@@ -72,6 +73,9 @@ public partial class PrintControllers_More_print_TTHDVND : System.Web.UI.Page
 	            hd.email_khachhang,
 	            ct.ma_sanpham,
 	            ct.ten_sanpham,
+                cn.ten_tv as chucnang_tv,
+                cl.tv_ngan as chungloai_tv,
+                pk.tv_ngan as phukien_tv,
 	            ct.ten_dvt,
 	            ct.soluong,
 	            round(ct.dongia * hd.tygia, 0) as dongia,
@@ -97,6 +101,10 @@ public partial class PrintControllers_More_print_TTHDVND : System.Web.UI.Page
                 nx.container, 
 	            dh.sochungtu
             from c_hoadon_ct ct
+                left join md_sanpham sp on sp.md_sanpham_id = ct.md_sanpham_id
+                left join md_chucnang cn on cn.md_chucnang_id = sp.md_chucnang_id
+                left join md_chungloai cl on cl.md_chungloai_id = sp.md_chungloai_id
+                left join md_phukien pk on pk.md_phukien_id = sp.md_phukien_id
                 left join c_hoadon hd on hd.c_hoadon_id = ct.c_hoadon_id
                 left join c_packinginvoice inv on inv.so_inv = hd.so_inv
                 left join c_dongpklinv div on div.c_packinginvoice_id = inv.c_packinginvoice_id
