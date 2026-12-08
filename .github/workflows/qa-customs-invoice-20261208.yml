@@ -92,10 +92,17 @@ jobs:
                       print("ORDER_LINES:",info["total_lines"])
                       print("ACCESSORY_LINES:",info["accessory_lines"])
                   cur.execute("""
-                    SELECT COUNT(d.md_bo_chitiet_id) AS pieces
+                    SELECT b.ma_bo, b.ma_bo_cha, b.md_bo_id, COUNT(d.md_bo_chitiet_id) AS pieces
                     FROM dbo.md_bo b LEFT JOIN dbo.md_bo_chitiet d ON d.md_bo_id=b.md_bo_id
                     WHERE b.ma_bo='B3'
+                    GROUP BY b.ma_bo, b.ma_bo_cha, b.md_bo_id
+                    ORDER BY b.ma_bo, b.ma_bo_cha, b.md_bo_id
                   """)
-                  print("B3_PIECES_PER_SET:",cur.fetchone()["pieces"])
+                  b3rows=cur.fetchall()
+                  print("B3_SET_VARIANTS:",len(b3rows))
+                  for idx,b in enumerate(b3rows,1):
+                      print("B3_VARIANT_%d|parent=%s|pieces=%s" % (
+                        idx,b["ma_bo_cha"],b["pieces"]))
+                  print("B3_HELPER_SELECTED_PIECES:",b3rows[0]["pieces"] if b3rows else 1)
                   print("TEST_DB_READ_ONLY_QA: PASS")
           PY
