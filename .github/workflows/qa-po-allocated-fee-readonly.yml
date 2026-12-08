@@ -166,6 +166,10 @@ jobs:
                                 "unallocated_plus="+str(row["plus_unallocated"]),
                                 "unallocated_minus="+str(row["minus_unallocated"]))
                           print("SAMPLE_AMOUNT_MISMATCH",int(abs(difference)>Decimal("0.02")))
+                          if row["sochungtu"]=="242/POTTERYPOT-26" and abs(difference)>Decimal("0.02"):
+                              raise RuntimeError("TEST_DRAFT_PO_242_READBACK_MISMATCH")
+                          if row["sochungtu"]=="242/POTTERYPOT-26":
+                              print("TEST_DRAFT_PO_242_INDEPENDENT_READBACK_PASS")
                       cur.execute("""
                         SELECT t.name,t.is_disabled,OBJECT_DEFINITION(t.object_id) AS body
                         FROM sys.triggers t
