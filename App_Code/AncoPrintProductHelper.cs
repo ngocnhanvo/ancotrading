@@ -83,15 +83,17 @@ public static class AncoPrintProductHelper
 
     public static string BuildInvoiceDescription(DataRow row)
     {
-        string description = JoinParts(
-  Value(row, "chucnang_tv"),
-  Value(row, "chungloai_tv"));
+        return BuildInvoiceDescription(
+            Value(row, "chucnang_tv"),
+            Value(row, "chungloai_tv"),
+            Value(row, "phukien_tv"));
+    }
 
-        string accessory = Value(row, "phukien_tv");
-        if (accessory.Length > 0)
-  description = Append(description, accessory);
-
-        return description;
+    // Shared by all invoice print templates, the invoice detail grid, and new invoice lines.
+    // A '+' already present in a source field is data and must be preserved.
+    public static string BuildInvoiceDescription(string functionName, string categoryName, string accessoryName)
+    {
+        return JoinParts(functionName, categoryName, accessoryName);
     }
 
     private static bool IsPieceUnit(string unitLabel)

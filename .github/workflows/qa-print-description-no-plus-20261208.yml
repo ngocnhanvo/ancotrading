@@ -4,6 +4,8 @@ on:
     branches: [master]
     paths:
       - App_Code/AncoPrintProductHelper.cs
+      - Controllers/TaoPackingListController.ashx
+      - Controllers/HoaDonChiTietController.ashx
       - .github/workflows/qa-print-description-no-plus-20261208.yml
   workflow_dispatch:
 permissions:
@@ -58,6 +60,12 @@ jobs:
                   r["chungloai_tv"]="";
                   r["phukien_tv"]="X + Y";
                   Equal("Vitamin A + B X + Y",AncoPrintProductHelper.BuildInvoiceDescription(r),"LITERAL_SPACED_PLUS_IN_FIELDS_PRESERVED");
+                  Equal("Bộ bàn xi măng Chân gỗ tràm",
+                      AncoPrintProductHelper.BuildInvoiceDescription("Bộ bàn", "xi măng", "Chân gỗ tràm"),
+                      "NEW_INVOICE_GRID_NAME_MATCHES_PRINT");
+                  Equal("Vitamin A + B X + Y",
+                      AncoPrintProductHelper.BuildInvoiceDescription("Vitamin A + B", "", "X + Y"),
+                      "LITERAL_PLUS_PRESERVED_ACROSS_GRID_WRITER");
                   Console.WriteLine("PRINT_DESCRIPTION_CSHARP_QA_PASS");
               }
           }
@@ -82,5 +90,13 @@ jobs:
           assert "SetCellValue(dt.Rows[i][e_value[j]].ToString())" in inv_po
           assert 'SetCellValue(g_dt["mota_tienganh"].ToString())' in inv_pk
           assert "RemovePrintedNameJoinPlus" not in helper+inv_po+inv_pk
-          print("EIGHT_PRINT_CONSUMERS_PRESERVE_EXISTING_PLUS_PASS")
+          writer=Path("Controllers/TaoPackingListController.ashx").read_text(encoding="utf-8-sig")
+          grid=Path("Controllers/HoaDonChiTietController.ashx").read_text(encoding="utf-8-sig")
+          assert "dongHoaDon.ten_sanpham = AncoPrintProductHelper.BuildInvoiceDescription(" in writer
+          assert "db.md_phukiens" in writer and "detai.tv_ngan" not in writer
+          assert 'row["ten_sanpham"] = AncoPrintProductHelper.BuildInvoiceDescription(row);' in grid
+          for component in ("chucnang_tv", "chungloai_tv", "phukien_tv"):
+              assert f"dt.Columns.Remove(\"{component}\")" in grid
+          assert "left join md_phukien pk on pk.md_phukien_id = sp.md_phukien_id" in grid
+          print("EIGHT_PRINT_CONSUMERS_AND_INVOICE_GRID_NAME_PASS")
           PY

@@ -284,6 +284,14 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 - Cột **Tổng số lượng cái** của Danh mục khai hải quan Mẫu 2 = số lượng chứng từ × số cái trong bộ.
 - Cột **SL cái cho từng mã hàng** trong Tờ khai hải quan cũng = số lượng xuất của mã hàng × số cái trong bộ, không chỉ hiện số cái/bộ. Ví dụ `B3`, `50` bộ → `150` cái (khách hàng xác nhận 2026-12-08).
 
+### Đồng bộ tên trên lưới Chi Tiết Hóa Đơn (2026-12-08)
+
+**Confirmed requirement:** cột `Tên SP` trên `inc-hoadon.aspx -> grid_ds_chitiethoadon` phải hiển thị đúng công thức của bốn mẫu in hóa đơn: **chức năng + chủng loại + phụ kiện**, nối một dấu cách, không tự thêm dấu `+`; dấu `+` nằm sẵn trong nội dung thành phần phải được giữ nguyên.
+
+**Where implemented:** `Controllers/HoaDonChiTietController.ashx -> load()` đọc ba thành phần qua `md_sanpham/md_chucnang/md_chungloai/md_phukien`, dùng `AncoPrintProductHelper.BuildInvoiceDescription(DataRow)` cho tên hiển thị của cả hóa đơn cũ, sau đó bỏ cột lookup trước khi xuất XML để bảo toàn thứ tự jqGrid. `Controllers/TaoPackingListController.ashx -> ProcessRequest()` dùng overload chung `BuildInvoiceDescription(string,string,string)` khi lưu `c_hoadon_ct.ten_sanpham` cho hóa đơn mới, bỏ thành phần `md_detai` trước kia. Không cập nhật hàng loạt bản ghi cũ; tên cũ trong DB là snapshot, lưới và mẫu in đều dựng mô tả từ dữ liệu sản phẩm hiện hành.
+
+**Verification scope:** C# helper regression và kiểm tra source CI; UI IIS test, dữ liệu DB test và mẫu in thực tế vẫn cần nghiệm thu trực tiếp trước khi kết luận đã triển khai hoàn chỉnh.
+
 ### Hóa đơn
 
 - Diễn giải hóa đơn chỉ ghép **chức năng + chủng loại** và phụ kiện khi có, nối bằng **dấu cách, không chèn dấu `+`**; không thêm kiểu dáng, bộ/cái, kích thước, đề tài hay hậu tố hải quan. Áp dụng cho cả `In thông tin hóa đơn`, `In thông tin hóa đơn VNĐ`, `Hóa đơn nhập FOB USD` và `Hóa đơn nhập FOB VNĐ`.
