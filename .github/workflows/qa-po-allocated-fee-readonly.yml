@@ -50,8 +50,9 @@ jobs:
           for name in targets:
               code=Path(name).read_bytes()
               if name.endswith(".ashx"):
-                  code=re.sub(br'^\\xef\\xbb\\xbf?<%@[^>]*%>\\s*',b'',code)
-                  code=re.sub(br'^<%@[^>]*%>\\s*',b'',code)
+                  code=code.removeprefix(bytes((239,187,191))).lstrip()
+                  if code.startswith(b"<%@"):
+                      code=code.split(b"%>",1)[1].lstrip()
               tree=parser.parse(code)
               if tree.root_node.has_error:
                   errors=[]
