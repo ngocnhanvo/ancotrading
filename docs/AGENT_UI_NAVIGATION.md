@@ -422,3 +422,12 @@ Thực hiện bằng **tab đã ghim** `http://localhost/ancotrading/` và Windo
 - **Cleanup bắt buộc:** Click `Thoát` để đóng dialog, nhấp lại checkbox dòng đã chọn nếu đang checked, xóa filter tạm bằng `browser.fill(value="")` rồi kiểm tra grid trở về 20 dòng/0 chọn. Chỉ xóa đúng file QA theo thời điểm xuất, mã chứng từ và hash, không dọn file do user tạo; [cleanup #48019254228](https://github.com/ngocnhanvo/windows-ai-bridge/actions/runs/48019254228) và [#48021109159](https://github.com/ngocnhanvo/windows-ai-bridge/actions/runs/48021109159).
 
 **Source mapping:** helper `App_Code/AncoPrintProductHelper.cs`, print INV `PrintControllers/InInvoice/Default.aspx.cs` và `PrintControllers/InPO/Invoice.aspx.cs`, print hóa đơn `PrintControllers/More/print_TTHD.aspx.cs`. Đây là nghiệm thu **IIS test**, không phải Azure production.
+
+## Đối chiếu trực tiếp lưới Hóa đơn — 2026-12-08 (read-only)
+
+- **Môi trường:** tab Chrome `http://localhost/ancotrading/Default-Security.aspx` đã được ghim bởi Windows AI Bridge; relay trả `BROWSER_RELAY_RUNNING`, một Chrome client, `pdfChildWindows=0`.
+- **Màn hình thực tế:** phiên kiểm tra đã mở sẵn **Kế toán → HÓA ĐƠN** và một dòng hóa đơn đang được người dùng chọn. Agent **không click, không đổi dòng, không focus Chrome**; chỉ dùng `browser.active → browser.controls → browser.grid.schema → browser.grid.read`.
+- **Grid:** `grid_ds_hoadon` (20 dòng, 1 được chọn) → `grid_ds_chitiethoadon` (1 dòng). Schema detail gồm `ma_sanpham`, `ten_sanpham`, `ten_dvt`, `soluong`, `dongia`, `thanhtien`, `mota`. Giá trị `Tên SP` thực tế của dòng đọc là `Bộ bàn xi măng Cạnh bo`, đúng với **công thức cũ có đề tài** và khác quy tắc bản in mới.
+- **Source mapping:** `inc-hoadon.aspx -> grid_ds_chitiethoadon`, `Controllers/HoaDonChiTietController.ashx -> load()`, `Controllers/TaoPackingListController.ashx -> ProcessRequest()` tạo `c_hoadon_ct.ten_sanpham`. Commit `ecfef816` sửa cùng công thức `BuildInvoiceDescription(chức năng, chủng loại, phụ kiện)` cho lưới và hóa đơn mới; lưới chỉ tính tên lúc đọc, không cập nhật DB cũ.
+- **Giới hạn:** đây là bằng chứng **UI hiện hữu trước khi xác nhận đồng bộ runtime** với commit mới, không phải nghiệm thu kết quả sau deploy. Cần xác nhận IIS test đã dùng source mới, refresh lại chính màn hình đó và đọc lại ít nhất một dòng trước khi đánh dấu PASS. PageToken/gridToken của phiên này không được tái sử dụng.
+- **Cleanup:** không tạo dialog/workbook, không thay đổi selection, tab hay dữ liệu nghiệp vụ; không cần đóng thứ gì.
