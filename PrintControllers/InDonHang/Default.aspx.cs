@@ -16,6 +16,7 @@ public partial class PrintControllers_InDonHang_Default : System.Web.UI.Page
     public LinqDBDataContext db = new LinqDBDataContext();
     private String fmt0 = "#,##0", fmt0i0 = "#,##0.0", fmt0i00 = "#,##0.00", fmt0i000 = "#,##0.000";
     decimal discountPO = 0;
+    bool hasUnallocatedPlus = false, hasUnallocatedMinus = false;
     string type = "excel";
     string c_donhang_id = "";
     List<AvariablePrj.lstImage> lstimage = new List<AvariablePrj.lstImage>();
@@ -91,13 +92,20 @@ public partial class PrintControllers_InDonHang_Default : System.Web.UI.Page
         dh.discount_hehang = dh.phanbodiscount.GetValueOrDefault(false) == true ? false : dh.discount_hehang;
         dh.discount_hehang_value = dh.phanbodiscount.GetValueOrDefault(false) == true ? "" : dh.discount_hehang_value;
 
-        var pTang = (from p in db.c_phidonhangs where p.c_donhang_id.Equals(c_donhang_id) && p.phitang.Equals(true) select p.phi).Sum();
-        var pGiam = (from p in db.c_phidonhangs where p.c_donhang_id.Equals(c_donhang_id) && p.phitang.Equals(false) select p.phi).Sum();
+        // Fees allocated into line prices must not appear again as separate charges.
+        var phiChuaPhanBo = db.c_phidonhangs.Where(p => p.c_donhang_id.Equals(c_donhang_id)
+            && !p.daphanbo.GetValueOrDefault(false)).ToList();
+        var phiCongChuaPhanBo = phiChuaPhanBo.Where(p => p.phitang.Equals(true)).ToList();
+        var phiTruChuaPhanBo = phiChuaPhanBo.Where(p => p.phitang.Equals(false)).ToList();
+        hasUnallocatedPlus = phiCongChuaPhanBo.Count > 0;
+        hasUnallocatedMinus = phiTruChuaPhanBo.Count > 0;
+        decimal pTang = phiCongChuaPhanBo.Sum(p => p.phi.GetValueOrDefault(0));
+        decimal pGiam = phiTruChuaPhanBo.Sum(p => p.phi.GetValueOrDefault(0));
 
         string diengiaicong = "";
         string diengiaitru = "";
 
-        foreach (c_phidonhang phi_1 in db.c_phidonhangs.Where(p => p.c_donhang_id.Equals(c_donhang_id) && p.phitang.Equals(true)))
+        foreach (c_phidonhang phi_1 in phiCongChuaPhanBo)
         {
             // md_doitackinhdoanh dtkd = db.md_doitackinhdoanhs.FirstOrDefault(s => s.md_doitackinhdoanh_id == phi_1.md_doitackinhdoanh_id);
             // diengiaicong += dtkd.ten_dtkd + ", ";
@@ -107,7 +115,7 @@ public partial class PrintControllers_InDonHang_Default : System.Web.UI.Page
         {
             diengiaicong = diengiaicong.Substring(0, diengiaicong.Length - 2);
         }
-        foreach (c_phidonhang phi_2 in db.c_phidonhangs.Where(p => p.c_donhang_id.Equals(c_donhang_id) && p.phitang.Equals(false)))
+        foreach (c_phidonhang phi_2 in phiTruChuaPhanBo)
         {
             // md_doitackinhdoanh dtkd = db.md_doitackinhdoanhs.FirstOrDefault(s => s.md_doitackinhdoanh_id == phi_2.md_doitackinhdoanh_id);
             // diengiaitru += dtkd.ten_dtkd + ", ";
@@ -119,8 +127,8 @@ public partial class PrintControllers_InDonHang_Default : System.Web.UI.Page
         }
 
         decimal tang, giam;
-        tang = pTang == null ? 0 : pTang.Value;
-        giam = pGiam == null ? 0 : pGiam.Value;
+        tang = pTang;
+        giam = pGiam;
 
         //decimal.Parse(
         //    mdbc.ExecuteScalar(
@@ -1231,6 +1239,15 @@ public partial class PrintControllers_InDonHang_Default : System.Web.UI.Page
             // style
             s1.GetRow(row).GetCell(4).CellStyle = leftBold;
             s1.GetRow(row).GetCell(12).CellStyle = cellBoldAmount;
+            if (tbl == "c_donhang" && !hasUnallocatedPlus)
+            {
+                s1.GetRow(row).ZeroHeight = true;
+                if (type == "pdf")
+                {
+                    s1.GetRow(row).RemoveCell(s1.GetRow(row).GetCell(4));
+                    s1.GetRow(row).RemoveCell(s1.GetRow(row).GetCell(12));
+                }
+            }
             row++;
             //
             int tru = row + 1;
@@ -1240,6 +1257,15 @@ public partial class PrintControllers_InDonHang_Default : System.Web.UI.Page
             // style
             s1.GetRow(row).GetCell(4).CellStyle = leftBold;
             s1.GetRow(row).GetCell(12).CellStyle = cellBoldAmount;
+            if (tbl == "c_donhang" && !hasUnallocatedMinus)
+            {
+                s1.GetRow(row).ZeroHeight = true;
+                if (type == "pdf")
+                {
+                    s1.GetRow(row).RemoveCell(s1.GetRow(row).GetCell(4));
+                    s1.GetRow(row).RemoveCell(s1.GetRow(row).GetCell(12));
+                }
+            }
             row++;
             //
             string totalTxt = "";
