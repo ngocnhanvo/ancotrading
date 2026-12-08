@@ -234,6 +234,30 @@ jobs:
                                   linked+=1
                                   print("EFFECTIVE_PO_RELATED_TABLE_COUNT",table,count)
                           print("EFFECTIVE_PO_RELATED_TABLES_WITH_ROWS",linked)
+                      # Effective P/O guard: show whether payment and DSDH amounts would diverge.
+                      if effective:
+                          cur.execute("""
+                            SELECT COUNT_BIG(1) AS n,
+                                   SUM(ISNULL(sotien,0)) AS payment_sum,
+                                   SUM(ISNULL(sotiencong,0)) AS payment_net,
+                                   SUM(CASE WHEN ISNULL(isdatcoc,0)=1 THEN 1 ELSE 0 END) AS deposit_rows
+                            FROM dbo.c_chitietthuchi
+                            WHERE c_donhang_id=%s
+                          """,(effective["c_donhang_id"],))
+                          payment=cur.fetchone()
+                          print("REDFIELD_FINANCIAL_LINK",payment["n"],
+                                "PAYMENT_SUM",payment["payment_sum"],
+                                "PAYMENT_NET",payment["payment_net"],
+                                "DEPOSIT_ROWS",payment["deposit_rows"])
+                          cur.execute("""
+                            SELECT md_trangthai_id,ISNULL(total,0) AS total,ISNULL(grandtotal,0) AS grandtotal,
+                                   ISNULL(discount,0) AS discount
+                            FROM dbo.c_danhsachdathang WHERE c_donhang_id=%s
+                          """,(effective["c_donhang_id"],))
+                          for ds in cur.fetchall():
+                              print("REDFIELD_DSDH_FINANCIAL_SNAPSHOT","STATE",ds["md_trangthai_id"],
+                                    "TOTAL",ds["total"],"GRANDTOTAL",ds["grandtotal"],
+                                    "DISCOUNT",ds["discount"])
                       print("READ_ONLY_TEST_DB_AUDIT_COMPLETE")
           except (pymssql.OperationalError,pymssql.DatabaseError) as ex:
               print("TEST_DB_QA_CONNECTION_OR_QUERY_FAILED",type(ex).__name__)
