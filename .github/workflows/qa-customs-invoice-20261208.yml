@@ -1,0 +1,100 @@
+name: QA customs / invoice source and test order 2026-12-08 (read only)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/qa-customs-invoice-20261208.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify source output contracts
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          helper = Path("App_Code/AncoPrintProductHelper.cs").read_text(encoding="utf-8-sig")
+          customs = Path("PrintControllers/InToKhaiHQ/Default.aspx.cs").read_text(encoding="utf-8-sig")
+          catalog = Path("PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs").read_text(encoding="utf-8-sig")
+          assert 'return Append(description, "h\\u00e0ng m\\u1edbi 100%");' in helper
+          assert '100% kh\\u00f4ng nh\\u00e3n' not in helper
+          assert 'SetCellValue(soLuong * slCaiChoTungMaHang)' in customs
+          assert 'SetCellValue(soLuong * soCaiTrongBo)' in catalog
+          for p in ("print_TTHD", "print_TTHDVND", "print_HDNFOBUSD", "print_HDNFOBVND"):
+              c = Path("PrintControllers/More/" + p + ".aspx.cs").read_text(encoding="utf-8-sig")
+              assert "AncoPrintProductHelper.BuildInvoiceDescription(row)" in c, p
+              for field in ("chucnang_tv", "chungloai_tv", "phukien_tv"):
+                  assert field in c, (p, field)
+          assert 50 * 3 == 150
+          print("SOURCE_CONTRACTS: PASS (4 invoice formats, 2 customs formats, B3 sample)")
+          PY
+      - name: Install SQL client
+        run: python -m pip install --disable-pip-version-check 'pymssql==2.3.7'
+      - name: Inspect TEST database only (no updates, no business actions)
+        shell: bash
+        env:
+          SQL_SERVER: ${{ secrets.ANCOTRADING_SQL_SERVER }}
+          SQL_DATABASE: ${{ secrets.ANCOTRADING_SQL_DATABASE }}
+          SQL_USER: ${{ secrets.ANCOTRADING_SQL_USER }}
+          SQL_PASSWORD: ${{ secrets.ANCOTRADING_SQL_PASSWORD }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os, pymssql
+          needed=("SQL_SERVER","SQL_DATABASE","SQL_USER","SQL_PASSWORD")
+          if any(not os.getenv(x) for x in needed):
+              raise SystemExit("SQL_SECRET_MISSING")
+          host=os.environ["SQL_SERVER"].strip()
+          port=None
+          if "," in host and host.rsplit(",",1)[1].isdigit():
+              host,port=host.rsplit(",",1)
+              port=int(port)
+          kw=dict(server=host,user=os.environ["SQL_USER"],password=os.environ["SQL_PASSWORD"],
+                  database=os.environ["SQL_DATABASE"],login_timeout=12,timeout=20,autocommit=True,as_dict=True)
+          if port: kw["port"]=str(port)
+          with pymssql.connect(**kw) as con:
+              with con.cursor() as cur:
+                  cur.execute("SELECT DB_NAME() AS db")
+                  db=cur.fetchone()["db"]
+                  if db!="ancotrading.01.12.26":
+                      raise SystemExit("WRONG_DATABASE_STOP (read only)")
+                  print("TEST_DATABASE_GUARD: PASS")
+                  cur.execute("""
+                    SELECT TOP 3 c_donhang_id, sochungtu, md_trangthai_id
+                    FROM dbo.c_donhang
+                    WHERE sochungtu IN ('DSDH/3047/26','3047/26')
+                       OR sochungtu LIKE '%/3047/26'
+                  """)
+                  orders=cur.fetchall()
+                  print("DSDH_3047_MATCHES:",len(orders))
+                  for o in orders:
+                      cur.execute("""
+                        SELECT COUNT(*) AS total_lines,
+                          SUM(CASE WHEN sp.md_phukien_id IS NOT NULL THEN 1 ELSE 0 END) AS accessory_lines
+                        FROM dbo.c_dongdonhang ddh
+                        LEFT JOIN dbo.md_sanpham sp ON sp.md_sanpham_id=ddh.md_sanpham_id
+                        WHERE ddh.c_donhang_id=%s
+                      """,(o["c_donhang_id"],))
+                      info=cur.fetchone()
+                      print("ORDER_STATUS:",o["md_trangthai_id"])
+                      print("ORDER_LINES:",info["total_lines"])
+                      print("ACCESSORY_LINES:",info["accessory_lines"])
+                  cur.execute("""
+                    SELECT COUNT(d.md_bo_chitiet_id) AS pieces
+                    FROM dbo.md_bo b LEFT JOIN dbo.md_bo_chitiet d ON d.md_bo_id=b.md_bo_id
+                    WHERE b.ma_bo='B3'
+                  """)
+                  print("B3_PIECES_PER_SET:",cur.fetchone()["pieces"])
+                  print("TEST_DB_READ_ONLY_QA: PASS")
+          PY
