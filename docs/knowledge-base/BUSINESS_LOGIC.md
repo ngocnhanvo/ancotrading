@@ -319,7 +319,7 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 **Bằng chứng DB test, chỉ đọc (08/12/2026, ancotrading.01.12.26):**
 - Mẫu có phí đã phân bổ: tổng soluong*giahopdong = 197800; phí đã phân bổ = 1000; c_donhang.amount = 198800. Loại dòng phí riêng làm tổng bản in dự kiến 197800 nhưng Amount lưu vẫn 198800.
 - Mẫu chưa phân bổ: tổng soluong*giahopdong = 4610.52; phí chưa phân bổ = 410; c_donhang.amount = 4910.52, trong khi phép cộng Excel hiện tại có thể ra 5020.52 (chênh 110). Discount PO và discount dòng đều bằng 0; không tự quy lỗi này cho discount.
-- SQL trigger updateAmount đang disabled tại test; sys.sql_modules cho thấy insertdonhang, updateCBMCBFPO và nhiều báo cáo có dùng c_donhang.amount/totalamount. Không tự ý UPDATE dữ liệu đã lưu hoặc trigger trong khi nguồn tổng tiền nghiệp vụ chưa thống nhất.
+- **Đính chính sau khi kiểm tra lại DB test:** SQL trigger dbo.updateAmount hiện đang ENABLED; nó chỉ cập nhật totalamount, KHÔNG tính hoặc ghi c_donhang.amount. dbo.updateCBMCBFPO (ENABLED) chỉ cập nhật dữ liệu dòng hàng, gồm giahopdong. Không tự UPDATE dữ liệu đã lưu hoặc trigger trước khi thống nhất nguồn tổng tiền.
 - Chỉ thay XML grid mà giữ sort/filter theo dh.amount có nguy cơ sắp xếp/lọc không khớp số hiển thị.
 
 **Phạm vi cần phân xử:** Đổi riêng phần trình bày P/O/Excel/lưới giữ DB amount gốc, hay điều chỉnh luôn giá trị persisted và những consumer downstream? Trước khi quyết định không triển khai một bản sửa nửa vời, tránh che mất sai lệch số liệu.
@@ -327,3 +327,17 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 **UI:** Lượt kiểm tra mới 08/12/2026 trên http://localhost/ancotrading/ trả TARGET_TAB_NOT_FOUND, chưa nghiệm thu live. Ảnh Zalo và DB test có thể không ở cùng thời điểm/trạng thái.
 
 **Where implemented:** PrintControllers/InDonHang/Default.aspx.cs; Controllers/DonHangController.ashx -> load; Controllers/PhiDonHangController.ashx -> phanBoPhi; inc-po.aspx; DB c_phidonhang.daphanbo, c_dongdonhang.giahopdong, c_donhang.amount.
+
+### Đã xác định chính xác nơi ghi Amount (2026-12-08)
+
+**Status: Confirmed (source master + read-only SQL test); UI unavailable (TARGET_TAB_NOT_FOUND).**
+
+- **Nguồn thực tế:** App_Code/Public.cs -> Public.triggerDonHang(..., bool update = false), lines 536–609. Với phanbodiscount=true, tính SUM(soluong*giahopdong); với discount PO > 0, lấy tổng dòng trừ chiết khấu header; nếu không, nhóm dòng theo code_cl + discount và trừ chiết khấu nhóm sau khi làm tròn. **Sau đó luôn cộng mọi phi tang và trừ mọi phi giam từ c_phidonhang, KHÔNG lọc daphanbo/hoatdong.** Khi update=true mới gán dh.amount=totalSalary, dh.totalcbm, dh.totalcbf và db.SubmitChanges().
+- **Gọi tính lại và ghi Amount:** Controllers/DongDonHangController.ashx khi edit (~350), add (~601), del (~625), action capnhatAmount (~61; chỉ PO amount <= 0, chưa kết thúc). Controllers/DonHangController.ashx khi edit header PO (~2739). Action getPoInformation (~1766) gọi update=false, chỉ preview.
+- **Nguồn tiền dòng:** App_Code/UserUtils.cs -> getGiaHopDongPO trả trực tiếp c_dongdonhang.giahopdong. SQL trigger dbo.updateCBMCBFPO (ENABLED) cập nhật c_dongdonhang.giahopdong theo giá FOB/phí/chiết khấu; không ghi header c_donhang.amount.
+- **Phân biệt trường:** App_Code/Trigger/trg_c_donhang.cs -> load và SQL dbo.updateAmount (ENABLED) chỉ gán totalamount = amount - amount*discount/100, không tính lại amount.
+- **Nguyên nhân có thể lệch ngay sau sửa phí:** Controllers/PhiDonHangController.ashx add/edit/del và phanBoPhi đều lưu các thay đổi phí nhưng không gọi Public.triggerDonHang để làm mới amount. Header có thể giữ giá trị của lần tính cũ. Code bản in PrintControllers/InDonHang/Default.aspx.cs tự tính lại trên giá hợp đồng và phí, không tái sử dụng amount lưu ở header.
+- **Luồng nhập khác:** SQL insertdonhang khởi tạo amount = 0 trong một luồng import; QuotationToPO cũng ghi cột amount khi tạo từ báo giá. Hai luồng này khác hàm cập nhật P/O thông thường.
+- **Bằng chứng:** SQL test ancotrading.01.12.26, read-only, có updateCBMCBFPO trên c_dongdonhang và updateAmount trên c_donhang ở trạng thái enabled. Đối chiếu PO test có phí đã phân bổ: contract lines 197800 + fee 1000 = amount 198800. PO test chưa phân bổ: contract 4610.52 + fee current 410 khác amount lưu 4910.52; phù hợp rủi ro amount chưa cập nhật khi thay phí, chưa có log lịch sử để khẳng định chính xác thời điểm thay phí.
+
+**Where implemented:** App_Code/Public.cs -> triggerDonHang; Controllers/DongDonHangController.ashx -> add/edit/del/capnhatAmount; Controllers/DonHangController.ashx -> edit/getPoInformation/load; Controllers/PhiDonHangController.ashx -> phanBoPhi/add/edit/del; App_Code/UserUtils.cs -> getGiaHopDongPO; App_Code/Trigger/trg_c_donhang.cs; SQL triggers dbo.updateAmount, dbo.updateCBMCBFPO.
