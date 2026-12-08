@@ -290,7 +290,7 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 
 **Hóa đơn cũ không thay đổi, kể cả khi mở lưới hay in lại.** `c_hoadon_ct.ten_sanpham` là giá trị snapshot đã lưu. `Controllers/HoaDonChiTietController.ashx -> load()` lấy nguyên `hd.ten_sanpham` vào cột `Tên SP` của `inc-hoadon.aspx -> grid_ds_chitiethoadon` (không ghép động từ danh mục sản phẩm). Bốn mẫu in `print_TTHD`, `print_TTHDVND`, `print_HDNFOBUSD`, `print_HDNFOBVND` cũng dùng trực tiếp `ct.ten_sanpham` đã lưu, không tái dựng tên khi in. Vì vậy, hóa đơn lập trước thời điểm áp dụng tiếp tục mang tên cũ ở cả lưới và mẫu in.
 
-**Không UPDATE hàng loạt dữ liệu lịch sử và không tự tạo/hiệu lực hóa đơn để test khi chưa được phép.** Với hóa đơn tạo sau khi runtime được cập nhật, tên mới đã đúng khi lưu; lưới và in sẽ hiển thị nguyên snapshot này. Kiểm chứng source/QA không đồng nghĩa đã deploy local/test; cần nghiệm thu hóa đơn mới thật trên môi trường test khi được phép.
+**Không UPDATE hàng loạt dữ liệu lịch sử và không tự tạo/hiệu lực hóa đơn để test khi chưa được phép.** Với hóa đơn tạo sau khi runtime được cập nhật, tên mới được tính khi lưu; lưới và in hiển thị giá trị snapshot. **QA 08/12/2026:** code đã đồng bộ local IIS, helper C# thực đã biên dịch/kiểm chứng trên 15 mã hàng trong DB test; precompile ứng dụng WebForms PASS; hóa đơn cũ giữ nguyên trên lưới và trong file XLS xuất thật (xem `docs/AGENT_UI_NAVIGATION.md`, các run 48070885623, 48071815163, 48072140793). **Chưa POST tạo một hóa đơn mới thực tế**; không được coi bước unit/DB/precompile là biên bản tạo chứng từ.
 
 ### Hóa đơn
 
@@ -305,7 +305,7 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 - `App_Code/AncoPrintProductHelper.cs` -> `LoadPieceCountMap()`, `GetPiecesPerProduct()`, `BuildCustomsDescription()`, `BuildInvoiceDescription()`.
 - `PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs` -> mô tả hải quan + cột Tổng số lượng cái.
 - `PrintControllers/InToKhaiHQ/Default.aspx.cs` -> mô tả tờ khai và hệ số bộ/cái.
-- `PrintControllers/More/print_TTHD.aspx.cs`, `print_TTHDVND.aspx.cs`, `print_HDNFOBUSD.aspx.cs` và `print_HDNFOBVND.aspx.cs` -> mô tả hóa đơn.
+- `PrintControllers/More/print_TTHD.aspx.cs`, `print_TTHDVND.aspx.cs`, `print_HDNFOBUSD.aspx.cs` và `print_HDNFOBVND.aspx.cs` -> in tên hóa đơn **đã lưu** từ `ct.ten_sanpham`, không tự ghép lại lúc xuất.
 
 **Correction 2026-12-08:** Đã điều chỉnh source cho các phản hồi trên; cần nghiệm thu mới với UI + Excel trên database test và kiểm tra bản Azure deploy trước khi đánh dấu đã xử lý hoàn tất.
 
