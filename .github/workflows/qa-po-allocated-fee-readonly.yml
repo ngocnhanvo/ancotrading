@@ -1,0 +1,124 @@
+name: QA PO allocated fees and saved Amount (test DB, read only)
+on:
+  push:
+    branches: [master]
+    paths: [.github/workflows/qa-po-allocated-fee-readonly.yml]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Check source contracts (no runtime claims)
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          public = Path("App_Code/Public.cs").read_text(encoding="utf-8-sig")
+          printing = Path("PrintControllers/InDonHang/Default.aspx.cs").read_text(encoding="utf-8-sig")
+          fees = Path("Controllers/PhiDonHangController.ashx").read_text(encoding="utf-8-sig")
+          assert "&& !phi.daphanbo.GetValueOrDefault(false)" in public
+          assert "&& !p.daphanbo.GetValueOrDefault(false)" in printing
+          assert "foreach (c_phidonhang phi_1 in phiCongChuaPhanBo)" in printing
+          assert "foreach (c_phidonhang phi_2 in phiTruChuaPhanBo)" in printing
+          assert "if (tbl == \"c_donhang\" && !hasUnallocatedPlus)" in printing
+          assert "if (tbl == \"c_donhang\" && !hasUnallocatedMinus)" in printing
+          assert fees.count("Public.triggerDonHang(db,") >= 4
+          assert "db.Refresh(RefreshMode.OverwriteCurrentValues, donghangs);" in fees
+          assert 'TwilioSetting("TWILIO_ACCOUNT_SID"' in public
+          assert 'TwilioSetting("TWILIO_AUTH_TOKEN"' in public
+          assert not re.search(r'AC[0-9a-fA-F]{32}', public)
+          print("SOURCE_CONTRACTS_PASS")
+          PY
+      - name: Install SQL client
+        run: python -m pip install --disable-pip-version-check 'pymssql==2.3.7'
+      - name: Inspect selected test POs and Amount discrepancies (no writes)
+        shell: bash
+        env:
+          SQL_SERVER: ${{ secrets.ANCOTRADING_SQL_SERVER }}
+          SQL_DATABASE: ${{ secrets.ANCOTRADING_SQL_DATABASE }}
+          SQL_USER: ${{ secrets.ANCOTRADING_SQL_USER }}
+          SQL_PASSWORD: ${{ secrets.ANCOTRADING_SQL_PASSWORD }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os, sys
+          from decimal import Decimal
+          required=("SQL_SERVER","SQL_DATABASE","SQL_USER","SQL_PASSWORD")
+          if any(not os.getenv(k) for k in required):
+              print("TEST_DB_QA_BLOCKED_MISSING_SECRETS")
+              sys.exit(2)
+          import pymssql
+          host=os.environ["SQL_SERVER"].strip()
+          port=None
+          if "," in host and host.rsplit(",",1)[1].isdigit():
+              host,port=host.rsplit(",",1)
+              port=int(port)
+          kwargs=dict(server=host,user=os.environ["SQL_USER"],password=os.environ["SQL_PASSWORD"],database=os.environ["SQL_DATABASE"],login_timeout=12,timeout=25,autocommit=True,as_dict=True)
+          if port: kwargs["port"]=str(port)
+          try:
+              with pymssql.connect(**kwargs) as conn:
+                  with conn.cursor() as cur:
+                      cur.execute("SELECT DB_NAME() AS name")
+                      if cur.fetchone()["name"] != "ancotrading.01.12.26":
+                          print("TEST_DB_GUARD_FAIL")
+                          sys.exit(3)
+                      print("TEST_DB_GUARD_PASS")
+                      cur.execute("""
+                          WITH target AS (
+                            SELECT c_donhang_id, sochungtu, ISNULL(amount,0) AS saved,
+                                   ISNULL(discount,0) AS header_discount,
+                                   ISNULL(phanbodiscount,0) AS distributed_discount
+                            FROM dbo.c_donhang
+                            WHERE sochungtu IN (%s,%s,%s)
+                          ), groups AS (
+                            SELECT d.c_donhang_id, d.code_cl,
+                                   CONVERT(decimal(18,4), ISNULL(d.discount,0)) AS item_discount,
+                                   SUM(CONVERT(decimal(28,6),ISNULL(d.soluong,0)) *
+                                       CONVERT(decimal(28,6),ISNULL(d.giahopdong,0))) AS gross
+                            FROM dbo.c_dongdonhang d
+                            INNER JOIN target t ON t.c_donhang_id=d.c_donhang_id
+                            GROUP BY d.c_donhang_id, d.code_cl, CONVERT(decimal(18,4),ISNULL(d.discount,0))
+                          ), items AS (
+                            SELECT c_donhang_id, SUM(gross) AS gross,
+                                   SUM(gross-ROUND(gross*item_discount/100,2)) AS item_net
+                            FROM groups GROUP BY c_donhang_id
+                          ), fees AS (
+                            SELECT f.c_donhang_id,
+                                   SUM(CASE WHEN f.phitang=1 AND ISNULL(f.daphanbo,0)=0
+                                       THEN ISNULL(f.phi,0) ELSE 0 END) AS plus_unallocated,
+                                   SUM(CASE WHEN f.phitang=0 AND ISNULL(f.daphanbo,0)=0
+                                       THEN ISNULL(f.phi,0) ELSE 0 END) AS minus_unallocated,
+                                   SUM(CASE WHEN ISNULL(f.daphanbo,0)=1 THEN 1 ELSE 0 END) AS allocated_count
+                            FROM dbo.c_phidonhang f
+                            INNER JOIN target t ON t.c_donhang_id=f.c_donhang_id
+                            GROUP BY f.c_donhang_id
+                          )
+                          SELECT t.sochungtu,t.saved,
+                                 CASE WHEN t.distributed_discount=1 THEN ISNULL(i.gross,0)
+                                      WHEN t.header_discount>0 THEN ISNULL(i.gross,0)-ROUND(ISNULL(i.gross,0)*t.header_discount/100,2)
+                                      ELSE ISNULL(i.item_net,0) END
+                                      + ISNULL(f.plus_unallocated,0)-ISNULL(f.minus_unallocated,0) AS expected,
+                                 ISNULL(f.allocated_count,0) AS allocated_count,
+                                 ISNULL(f.plus_unallocated,0) AS plus_unallocated,
+                                 ISNULL(f.minus_unallocated,0) AS minus_unallocated
+                          FROM target t
+                          LEFT JOIN items i ON i.c_donhang_id=t.c_donhang_id
+                          LEFT JOIN fees f ON f.c_donhang_id=t.c_donhang_id
+                      """,("242/POTTERYPOT-26","002/REDFIELD-26","DSDH/3047/26"))
+                      rows=cur.fetchall()
+                      print("SAMPLE_POs_FOUND",len(rows))
+                      print("SAMPLE_POs_WITH_ALLOCATED_FEES",sum(1 for r in rows if r["allocated_count"]))
+                      for row in rows:
+                          difference=Decimal(str(row["saved"]))-Decimal(str(row["expected"]))
+                          print("SAMPLE_AMOUNT_MISMATCH",int(abs(difference)>Decimal("0.02")))
+                      print("READ_ONLY_TEST_DB_AUDIT_COMPLETE")
+          except (pymssql.OperationalError,pymssql.DatabaseError) as ex:
+              print("TEST_DB_QA_CONNECTION_OR_QUERY_FAILED",type(ex).__name__)
+              sys.exit(4)
+          PY
