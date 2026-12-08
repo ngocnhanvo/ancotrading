@@ -341,3 +341,11 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 - **Bằng chứng:** SQL test ancotrading.01.12.26, read-only, có updateCBMCBFPO trên c_dongdonhang và updateAmount trên c_donhang ở trạng thái enabled. Đối chiếu PO test có phí đã phân bổ: contract lines 197800 + fee 1000 = amount 198800. PO test chưa phân bổ: contract 4610.52 + fee current 410 khác amount lưu 4910.52; phù hợp rủi ro amount chưa cập nhật khi thay phí, chưa có log lịch sử để khẳng định chính xác thời điểm thay phí.
 
 **Where implemented:** App_Code/Public.cs -> triggerDonHang; Controllers/DongDonHangController.ashx -> add/edit/del/capnhatAmount; Controllers/DonHangController.ashx -> edit/getPoInformation/load; Controllers/PhiDonHangController.ashx -> phanBoPhi/add/edit/del; App_Code/UserUtils.cs -> getGiaHopDongPO; App_Code/Trigger/trg_c_donhang.cs; SQL triggers dbo.updateAmount, dbo.updateCBMCBFPO.
+
+### P/O — triển khai loại phí đã phân bổ khỏi Amount và bản in (2026-12-08)
+
+**Status: Confirmed requirement; source updated, runtime verification pending.** Trong `Public.triggerDonHang`, chỉ cộng/trừ `c_phidonhang` có `daphanbo=false/NULL`; phí đã phân bổ đã nằm trong `c_dongdonhang.giahopdong` nên không được tính lần hai. `PrintControllers/InDonHang/Default.aspx.cs` lọc cùng điều kiện, ẩn dòng phí (+)/(-) nếu không có khoản phí chưa phân bổ trong nhóm. Khi thêm, sửa, xóa phí hoặc phân bổ phí, `PhiDonHangController` gọi `Public.triggerDonHang(update=true)`; sau phân bổ phải refresh giá trị dòng do SQL trigger cập nhật. Chặn sửa hoặc xóa trực tiếp phí đã phân bổ để tránh mất tính nhất quán giữa snapshot dòng hàng và bảng phí.
+
+**Limits:** Lưới `DonHangController.load` vẫn đọc `c_donhang.amount`. Những P/O đã lưu từ trước chưa được tự động backfill; cần đối chiếu/thực hiện tính lại trên DB test trước khi nghiệm thu số tiền và quyết định phạm vi dữ liệu lịch sử. Chưa xác minh bằng UI, SQL test hoặc PDF/Excel runtime trong lượt commit này. Không đồng bộ Azure production.
+
+**Where implemented:** `App_Code/Public.cs -> triggerDonHang`; `PrintControllers/InDonHang/Default.aspx.cs -> Page_Load/CreateWorkBookPO`; `Controllers/PhiDonHangController.ashx -> phanBoPhi/add/edit/del`; `Controllers/DonHangController.ashx -> load`.
