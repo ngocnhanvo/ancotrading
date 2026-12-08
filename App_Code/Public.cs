@@ -560,7 +560,7 @@ public static class Public
                 var phiDH = db.c_phidonhangs.Where(phi => phi.c_donhang_id.Equals(dh.c_donhang_id)
                     && !phi.daphanbo.GetValueOrDefault(false));
 
-                totalQuantity = ddh.Sum(p => p.soluong).Value;
+                totalQuantity = ddh.Sum(p => p.soluong).GetValueOrDefault(0);
                 phicong = phiDH.Where(p => p.phitang.Equals(true)).ToList().Sum(s => s.phi.GetValueOrDefault(0));
                 phitru = phiDH.Where(p => p.phitang.Equals(false)).ToList().Sum(s => s.phi.GetValueOrDefault(0));
 
