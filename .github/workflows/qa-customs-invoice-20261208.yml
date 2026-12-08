@@ -71,8 +71,8 @@ jobs:
                       raise SystemExit("WRONG_DATABASE_STOP (read only)")
                   print("TEST_DATABASE_GUARD: PASS")
                   cur.execute("""
-                    SELECT TOP 3 c_donhang_id, sochungtu, md_trangthai_id
-                    FROM dbo.c_donhang
+                    SELECT TOP 3 c_donhang_id, sochungtu, md_trangthai_id, trangthai
+                    FROM dbo.c_danhsachdathang
                     WHERE sochungtu IN ('DSDH/3047/26','3047/26')
                        OR sochungtu LIKE '%/3047/26'
                   """)
@@ -87,7 +87,8 @@ jobs:
                         WHERE ddh.c_donhang_id=%s
                       """,(o["c_donhang_id"],))
                       info=cur.fetchone()
-                      print("ORDER_STATUS:",o["md_trangthai_id"])
+                      print("ORDER_EFFECTIVE_STATUS:",o["md_trangthai_id"])
+                      print("ORDER_SEND_STATUS:",o["trangthai"])
                       print("ORDER_LINES:",info["total_lines"])
                       print("ACCESSORY_LINES:",info["accessory_lines"])
                   cur.execute("""
