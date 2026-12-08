@@ -68,7 +68,7 @@ public static class AncoPrintProductHelper
 
         string accessory = Value(row, "phukien_tv");
         if (accessory.Length > 0)
-  description = Append(description, "+ " + accessory);
+  description = Append(description, accessory);
 
         string unitLabel = Value(row, "bocai_tv");
         if (unitLabel.Length > 0 && !IsPieceUnit(unitLabel))
@@ -89,7 +89,7 @@ public static class AncoPrintProductHelper
 
         string accessory = Value(row, "phukien_tv");
         if (accessory.Length > 0)
-  description = Append(description, "+ " + accessory);
+  description = Append(description, accessory);
 
         return description;
     }

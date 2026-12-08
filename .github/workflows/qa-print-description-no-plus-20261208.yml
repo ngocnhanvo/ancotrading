@@ -1,0 +1,77 @@
+name: QA print description without accessory plus 2026-12-08
+on:
+  push:
+    branches: [master]
+    paths:
+      - App_Code/AncoPrintProductHelper.cs
+      - .github/workflows/qa-print-description-no-plus-20261208.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Execute real C# helper against representative print data
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          dotnet new console --framework net8.0 --no-restore -o "$work" > /dev/null
+          cp App_Code/AncoPrintProductHelper.cs "$work/AncoPrintProductHelper.cs"
+          cat > "$work/Program.cs" <<'CS'
+          using System;
+          using System.Data;
+          public static class mdbc { public static DataTable GetData(string query) { return new DataTable(); } }
+          public class Program
+          {
+              static void Equal(string expected,string actual,string name)
+              {
+                  if(expected != actual) throw new Exception(name+": expected "+expected+"; actual "+actual);
+                  Console.WriteLine("PASS "+name);
+              }
+              public static void Main()
+              {
+                  DataTable dt = new DataTable();
+                  foreach(var c in new[]{"chucnang_tv","chungloai_tv","kieudang_tv","phukien_tv","bocai_tv","kichthuoc_sp"})
+                      dt.Columns.Add(c,typeof(string));
+                  DataRow r=dt.Rows.Add("Bộ bàn","xi măng","hình chữ nhật","Chân gỗ tràm","Bộ","0.0x0.0x0.0(H:cm)");
+                  Equal("Bộ bàn xi măng hình chữ nhật Chân gỗ tràm bộ KT 0.0x0.0x0.0(H:cm) hàng mới 100%",
+                      AncoPrintProductHelper.BuildCustomsDescription(r),"CUSTOMS_WITH_ACCESSORY_NO_PLUS");
+                  Equal("Bộ bàn xi măng Chân gỗ tràm",
+                      AncoPrintProductHelper.BuildInvoiceDescription(r),"INVOICE_WITH_ACCESSORY_NO_PLUS");
+                  r["phukien_tv"]="";
+                  Equal("Bộ bàn xi măng hình chữ nhật bộ KT 0.0x0.0x0.0(H:cm) hàng mới 100%",
+                      AncoPrintProductHelper.BuildCustomsDescription(r),"CUSTOMS_WITHOUT_ACCESSORY");
+                  Equal("Bộ bàn xi măng",AncoPrintProductHelper.BuildInvoiceDescription(r),"INVOICE_WITHOUT_ACCESSORY");
+                  r["phukien_tv"]="  Chân gỗ tràm  ";
+                  r["chucnang_tv"]="";
+                  r["chungloai_tv"]="  xi măng  ";
+                  Equal("xi măng Chân gỗ tràm",AncoPrintProductHelper.BuildInvoiceDescription(r),"NO_LEADING_PLUS_OR_EXTRA_SPACE");
+                  Console.WriteLine("PRINT_DESCRIPTION_CSHARP_QA_PASS");
+              }
+          }
+          CS
+          dotnet run --project "$work" --configuration Release
+      - name: Verify all four invoice print templates and two customs print consumers
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          helper=Path("App_Code/AncoPrintProductHelper.cs").read_text(encoding="utf-8-sig")
+          assert helper.count('description = Append(description, accessory);') == 2
+          assert 'description = Append(description, "+ " + accessory);' not in helper
+          for name in ("print_TTHD","print_TTHDVND","print_HDNFOBUSD","print_HDNFOBVND"):
+              f=Path(f"PrintControllers/More/{name}.aspx.cs").read_text(encoding="utf-8-sig")
+              assert "AncoPrintProductHelper.BuildInvoiceDescription(row)" in f,name
+          for name in ("InDanhMucKhaiHQ02","InToKhaiHQ"):
+              f=Path(f"PrintControllers/{name}/Default.aspx.cs").read_text(encoding="utf-8-sig")
+              assert "AncoPrintProductHelper.BuildCustomsDescription" in f,name
+          print("SIX_PRINT_CONSUMERS_PASS")
+          PY

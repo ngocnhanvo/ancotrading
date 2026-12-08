@@ -272,7 +272,7 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 ### Danh mục / Tờ khai hải quan
 
 - Diễn giải tiếng Việt được ghép từ **chức năng + chủng loại + kiểu dáng**.
-- Nếu sản phẩm có phụ kiện, thêm `+ <phụ kiện>`.
+- Nếu sản phẩm có phụ kiện, nối trực tiếp `<phụ kiện>` bằng một dấu cách; **không chèn dấu `+`** trước phụ kiện.
 - Nếu đơn vị bộ/cái không phải `Cái`, thêm nhãn bộ; sau đó thêm kích thước và hậu tố `hàng mới 100%` (không ghi cụm `không nhãn hiệu`; khách hàng xác nhận 2026-12-08).
 - Không lấy chuỗi mô tả cũ làm nguồn duy nhất khi các trường cấu tạo sản phẩm đã có dữ liệu riêng.
 
@@ -286,7 +286,10 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 
 ### Hóa đơn
 
-- Diễn giải hóa đơn chỉ ghép **chức năng + chủng loại** và `+ phụ kiện` khi có; không thêm kiểu dáng, bộ/cái, kích thước, đề tài hay hậu tố hải quan. Áp dụng cho cả `In thông tin hóa đơn`, `In thông tin hóa đơn VNĐ`, `Hóa đơn nhập FOB USD` và `Hóa đơn nhập FOB VNĐ`.
+- Diễn giải hóa đơn chỉ ghép **chức năng + chủng loại** và phụ kiện khi có, nối bằng **dấu cách, không chèn dấu `+`**; không thêm kiểu dáng, bộ/cái, kích thước, đề tài hay hậu tố hải quan. Áp dụng cho cả `In thông tin hóa đơn`, `In thông tin hóa đơn VNĐ`, `Hóa đơn nhập FOB USD` và `Hóa đơn nhập FOB VNĐ`.
+
+
+**Điều chỉnh 2026-12-08 theo ảnh góp ý khách:** bỏ ký hiệu `+` ở điểm nối **tên hàng + phụ kiện** trong các mẫu in INV/hải quan và hóa đơn. Không xóa ký tự `+` vốn là nội dung thực tế của trường dữ liệu và không thay đổi các dòng **phí (+)/(−)**. Where implemented: `App_Code/AncoPrintProductHelper.cs -> BuildCustomsDescription(), BuildInvoiceDescription()`; tác động tới hai mẫu hải quan và bốn mẫu hóa đơn gọi helper. Cần phân biệt thay đổi source/CI với nghiệm thu xuất file trên IIS test.
 
 **Where implemented:**
 
