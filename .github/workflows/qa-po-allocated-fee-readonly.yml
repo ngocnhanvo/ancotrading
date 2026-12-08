@@ -180,6 +180,34 @@ jobs:
                           print("PO_HEADER_TRIGGER",trig["name"],"ENABLED" if not trig["is_disabled"] else "DISABLED",
                                 "WRITES_ORDER_LINES" if affected_lines else "NO_DIRECT_ORDER_LINES_WRITE",
                                 "UPDATE_GUARDS",",".join(update_guards) or "NONE")
+                      cur.execute("""
+                        SELECT sochungtu, md_trangthai_id, hoatdong,
+                               ISNULL(discount,0) AS discount,
+                               ISNULL(phanbodiscount,0) AS phanbodiscount
+                        FROM dbo.c_donhang WHERE sochungtu IN (%s,%s)
+                      """,("242/POTTERYPOT-26","002/REDFIELD-26"))
+                      for po in cur.fetchall():
+                          print("PO_RECONCILE_GUARD",po["sochungtu"],
+                                "STATE",po["md_trangthai_id"],
+                                "ACTIVE",po["hoatdong"],
+                                "HEADER_DISCOUNT",po["discount"],
+                                "DISTRIBUTED_DISCOUNT",po["phanbodiscount"])
+                      cur.execute("""
+                        SELECT t.name,OBJECT_DEFINITION(t.object_id) AS body
+                        FROM sys.triggers t
+                        WHERE t.parent_id=OBJECT_ID('dbo.c_donhang')
+                          AND t.name IN ('updateAmount','updateDongDonHangWhenDonHangChanged')
+                      """)
+                      for trig in cur.fetchall():
+                          body=str(trig["body"] or "").lower()
+                          tokens=re.findall(r"\\bupdate\\s+(?:top\\s*\\([^)]*\\)\\s+)?([a-z_\\[\\]0-9.]+)",body)
+                          print("TRIGGER_UPDATE_TARGETS",trig["name"],",".join(tokens[:15]))
+                          print("TRIGGER_PRICE_EFFECT_HINTS",trig["name"],
+                                "GIAHOPDONG",int("giahopdong" in body),
+                                "DDH",int("c_dongdonhang" in body),
+                                "PHI",int("phi" in body),
+                                "DISCOUNT",int("discount" in body),
+                                "AMOUNT",int("amount" in body))
                       print("READ_ONLY_TEST_DB_AUDIT_COMPLETE")
           except (pymssql.OperationalError,pymssql.DatabaseError) as ex:
               print("TEST_DB_QA_CONNECTION_OR_QUERY_FAILED",type(ex).__name__)
