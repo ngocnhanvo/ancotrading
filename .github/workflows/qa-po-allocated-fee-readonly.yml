@@ -117,6 +117,16 @@ jobs:
                       for row in rows:
                           difference=Decimal(str(row["saved"]))-Decimal(str(row["expected"]))
                           print("SAMPLE_AMOUNT_MISMATCH",int(abs(difference)>Decimal("0.02")))
+                      cur.execute("""
+                        SELECT t.name,t.is_disabled,OBJECT_DEFINITION(t.object_id) AS body
+                        FROM sys.triggers t
+                        WHERE t.parent_id=OBJECT_ID('dbo.c_donhang')
+                          AND t.name IN ('updateAmount','updateDongDonHangWhenDonHangChanged')
+                      """)
+                      for trig in cur.fetchall():
+                          body=str(trig["body"] or "").lower()
+                          print("PO_HEADER_TRIGGER",trig["name"],"ENABLED" if not trig["is_disabled"] else "DISABLED",
+                                "WRITES_ORDER_LINES" if ("update c_dongdonhang" in body or "update dbo.c_dongdonhang" in body) else "NO_DIRECT_ORDER_LINES_WRITE")
                       print("READ_ONLY_TEST_DB_AUDIT_COMPLETE")
           except (pymssql.OperationalError,pymssql.DatabaseError) as ex:
               print("TEST_DB_QA_CONNECTION_OR_QUERY_FAILED",type(ex).__name__)
