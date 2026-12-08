@@ -273,7 +273,7 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 
 - Diễn giải tiếng Việt được ghép từ **chức năng + chủng loại + kiểu dáng**.
 - Nếu sản phẩm có phụ kiện, thêm `+ <phụ kiện>`.
-- Nếu đơn vị bộ/cái không phải `Cái`, thêm nhãn bộ; sau đó thêm kích thước và hậu tố `hàng mới 100% không nhãn hiệu`.
+- Nếu đơn vị bộ/cái không phải `Cái`, thêm nhãn bộ; sau đó thêm kích thước và hậu tố `hàng mới 100%` (không ghi cụm `không nhãn hiệu`; khách hàng xác nhận 2026-12-08).
 - Không lấy chuỗi mô tả cũ làm nguồn duy nhất khi các trường cấu tạo sản phẩm đã có dữ liệu riêng.
 
 ### Tổng số lượng cái
@@ -282,17 +282,20 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 - Số cái trong một bộ được lấy từ **số dòng `md_bo_chitiet` của `md_bo.ma_bo`**, không hard-code theo tên S/L/B/X.
 - Nếu đơn vị là `Cái`, hoặc không tìm được cấu hình bộ hợp lệ, hệ số là 1.
 - Cột **Tổng số lượng cái** của Danh mục khai hải quan Mẫu 2 = số lượng chứng từ × số cái trong bộ.
+- Cột **SL cái cho từng mã hàng** trong Tờ khai hải quan cũng = số lượng xuất của mã hàng × số cái trong bộ, không chỉ hiện số cái/bộ. Ví dụ `B3`, `50` bộ → `150` cái (khách hàng xác nhận 2026-12-08).
 
 ### Hóa đơn
 
-- Diễn giải hóa đơn chỉ ghép **chức năng + chủng loại** và `+ phụ kiện` khi có; không thêm kiểu dáng, bộ/cái, kích thước hay hậu tố hải quan.
+- Diễn giải hóa đơn chỉ ghép **chức năng + chủng loại** và `+ phụ kiện` khi có; không thêm kiểu dáng, bộ/cái, kích thước, đề tài hay hậu tố hải quan. Áp dụng cho cả `In thông tin hóa đơn`, `In thông tin hóa đơn VNĐ`, `Hóa đơn nhập FOB USD` và `Hóa đơn nhập FOB VNĐ`.
 
 **Where implemented:**
 
 - `App_Code/AncoPrintProductHelper.cs` -> `LoadPieceCountMap()`, `GetPiecesPerProduct()`, `BuildCustomsDescription()`, `BuildInvoiceDescription()`.
 - `PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs` -> mô tả hải quan + cột Tổng số lượng cái.
 - `PrintControllers/InToKhaiHQ/Default.aspx.cs` -> mô tả tờ khai và hệ số bộ/cái.
-- `PrintControllers/More/print_TTHD.aspx.cs` và `print_TTHDVND.aspx.cs` -> mô tả hóa đơn.
+- `PrintControllers/More/print_TTHD.aspx.cs`, `print_TTHDVND.aspx.cs`, `print_HDNFOBUSD.aspx.cs` và `print_HDNFOBVND.aspx.cs` -> mô tả hóa đơn.
+
+**Correction 2026-12-08:** Đã điều chỉnh source cho các phản hồi trên; cần nghiệm thu mới với UI + Excel trên database test và kiểm tra bản Azure deploy trước khi đánh dấu đã xử lý hoàn tất.
 
 **Related DB:**
 

@@ -717,7 +717,8 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                 ir.CreateCell(4).SetCellValue("VIETNAM");
                 ir.GetCell(4).CellStyle = styleBorder12;
 
-                ir.CreateCell(5).SetCellValue(double.Parse(g_dt["soluong"].ToString()));
+                double soLuong = double.Parse(g_dt["soluong"].ToString());
+                ir.CreateCell(5).SetCellValue(soLuong);
                 ir.GetCell(5).CellStyle = styleNumber0Border12;
 
                 ir.CreateCell(6).SetCellValue(doiDVT(g_dt["ten_dvt"].ToString()));
@@ -736,7 +737,7 @@ public partial class PrintControllers_InToKhaiHQ_Default : System.Web.UI.Page
                 //ir.GetCell(9).CellStyle = styleNumber0Border12;
 
                 int slCaiChoTungMaHang = AncoPrintProductHelper.GetPiecesPerProduct(msp, pieceCountBySet, g_dt["bocai_tv"].ToString());
-                ir.CreateCell(9).SetCellValue(slCaiChoTungMaHang); 
+                ir.CreateCell(9).SetCellValue(soLuong * slCaiChoTungMaHang); 
                 ir.GetCell(9).CellStyle = styleNumber0Border12;
 
 

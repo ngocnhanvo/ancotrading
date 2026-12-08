@@ -78,7 +78,7 @@ public static class AncoPrintProductHelper
         if (size.Length > 0)
   description = Append(description, "KT " + size);
 
-        return Append(description, "h\u00e0ng m\u1edbi 100% kh\u00f4ng nh\u00e3n hi\u1ec7u");
+        return Append(description, "h\u00e0ng m\u1edbi 100%");
     }
 
     public static string BuildInvoiceDescription(DataRow row)
