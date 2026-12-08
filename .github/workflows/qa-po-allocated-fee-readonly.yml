@@ -258,6 +258,38 @@ jobs:
                               print("REDFIELD_DSDH_FINANCIAL_SNAPSHOT","STATE",ds["md_trangthai_id"],
                                     "TOTAL",ds["total"],"GRANDTOTAL",ds["grandtotal"],
                                     "DISCOUNT",ds["discount"])
+                      for scenario,guard in [
+                          ("UNALLOCATED_ONLY","allocated_count = 0 AND unallocated_count > 0"),
+                          ("MIXED","allocated_count > 0 AND unallocated_count > 0")
+                      ]:
+                          cur.execute("""
+                            WITH fee_summary AS (
+                              SELECT d.c_donhang_id,d.sochungtu,d.md_trangthai_id,
+                                     ISNULL(d.amount,0) AS amount,
+                                     SUM(CASE WHEN ISNULL(p.daphanbo,0)=1 THEN 1 ELSE 0 END) AS allocated_count,
+                                     SUM(CASE WHEN ISNULL(p.daphanbo,0)=0 THEN 1 ELSE 0 END) AS unallocated_count,
+                                     SUM(CASE WHEN ISNULL(p.daphanbo,0)=0 AND p.phitang=1 THEN ISNULL(p.phi,0) ELSE 0 END) AS plus_amount,
+                                     SUM(CASE WHEN ISNULL(p.daphanbo,0)=0 AND p.phitang=0 THEN ISNULL(p.phi,0) ELSE 0 END) AS minus_amount
+                              FROM dbo.c_donhang d
+                              JOIN dbo.c_phidonhang p ON p.c_donhang_id=d.c_donhang_id
+                              WHERE ISNULL(d.hoatdong,1)=1
+                              GROUP BY d.c_donhang_id,d.sochungtu,d.md_trangthai_id,d.amount
+                            )
+                            SELECT TOP (6) sochungtu,md_trangthai_id,amount,
+                                   allocated_count,unallocated_count,plus_amount,minus_amount
+                            FROM fee_summary WHERE """+guard+"""
+                            ORDER BY CASE WHEN md_trangthai_id='SOANTHAO' THEN 0 ELSE 1 END,
+                                     unallocated_count DESC,sochungtu
+                          """)
+                          candidates=cur.fetchall()
+                          print("FEE_REGRESSION_SCENARIO",scenario,"COUNT",len(candidates))
+                          for candidate in candidates:
+                              print("FEE_REGRESSION_CANDIDATE",scenario,
+                                    candidate["sochungtu"],"STATE",candidate["md_trangthai_id"],
+                                    "ALLOCATED",candidate["allocated_count"],
+                                    "UNALLOCATED",candidate["unallocated_count"],
+                                    "PLUS",candidate["plus_amount"],
+                                    "MINUS",candidate["minus_amount"])
                       print("READ_ONLY_TEST_DB_AUDIT_COMPLETE")
           except (pymssql.OperationalError,pymssql.DatabaseError) as ex:
               print("TEST_DB_QA_CONNECTION_OR_QUERY_FAILED",type(ex).__name__)
