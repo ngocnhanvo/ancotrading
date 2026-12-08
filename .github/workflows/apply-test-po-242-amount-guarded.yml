@@ -1,0 +1,112 @@
+name: Correct draft P/O 242 Amount on TEST only (guarded one-time)
+on:
+  push:
+    branches: [master]
+    paths: [.github/workflows/apply-test-po-242-amount-guarded.yml]
+permissions: {contents: read}
+concurrency:
+  group: anco-test-po-242-amount-correction
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --disable-pip-version-check 'pymssql==2.3.7'
+      - name: Correct exactly one draft TEST PO after verified rollback QA
+        shell: bash
+        env:
+          SQL_SERVER: ${{ secrets.ANCOTRADING_SQL_SERVER }}
+          SQL_DATABASE: ${{ secrets.ANCOTRADING_SQL_DATABASE }}
+          SQL_USER: ${{ secrets.ANCOTRADING_SQL_USER }}
+          SQL_PASSWORD: ${{ secrets.ANCOTRADING_SQL_PASSWORD }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os,sys
+          from decimal import Decimal
+          import pymssql
+          needed=('SQL_SERVER','SQL_DATABASE','SQL_USER','SQL_PASSWORD')
+          if any(not os.getenv(x) for x in needed):
+              raise SystemExit('MISSING_SQL_CONFIGURATION')
+          host=os.environ['SQL_SERVER'].strip()
+          port=None
+          if ',' in host and host.rsplit(',',1)[1].isdigit():
+              host,port=host.rsplit(',',1)
+          args=dict(server=host,user=os.environ['SQL_USER'],password=os.environ['SQL_PASSWORD'],
+                    database=os.environ['SQL_DATABASE'],autocommit=False,
+                    as_dict=True,login_timeout=12,timeout=20)
+          if port: args['port']=str(port)
+          con=pymssql.connect(**args)
+          id=None
+          try:
+              cur=con.cursor()
+              cur.execute('SET XACT_ABORT ON; SET LOCK_TIMEOUT 2500')
+              cur.execute('SELECT DB_NAME() AS db')
+              if cur.fetchone()['db']!='ancotrading.01.12.26':
+                  raise RuntimeError('WRONG_DB_ABORT')
+              print('GUARD_TEST_DATABASE_PASS')
+              cur.execute("""
+                SELECT c_donhang_id, sochungtu, amount, md_trangthai_id, discount,
+                       phanbodiscount, hoatdong
+                FROM dbo.c_donhang WITH (UPDLOCK,HOLDLOCK)
+                WHERE sochungtu=%s
+              """,('242/POTTERYPOT-26',))
+              orders=cur.fetchall()
+              if len(orders)!=1: raise RuntimeError('PO_NOT_UNIQUE')
+              po=orders[0]
+              id=po['c_donhang_id']
+              if po['md_trangthai_id']!='SOANTHAO' or not po['hoatdong'] or not po['phanbodiscount']:
+                  raise RuntimeError('PO_STATE_OR_DISCOUNT_GUARD_FAIL')
+              if Decimal(str(po['discount'] or 0))!=0:
+                  raise RuntimeError('PO_DISCOUNT_GUARD_FAIL')
+              cur.execute("""
+                SELECT COUNT(*) AS n,
+                       SUM(CAST(ISNULL(soluong,0)*ISNULL(giahopdong,0) AS decimal(18,2))) AS contract_amount
+                FROM dbo.c_dongdonhang WHERE c_donhang_id=%s
+              """,(id,))
+              item=cur.fetchone()
+              if item['n']<=0 or Decimal(str(item['contract_amount']))!=Decimal('197800.00'):
+                  raise RuntimeError('CONTRACT_PRICE_CHANGED_ABORT')
+              cur.execute("""
+                SELECT COUNT(*) AS n,
+                       SUM(CASE WHEN phitang=1 THEN ISNULL(phi,0) ELSE -ISNULL(phi,0) END) AS net
+                FROM dbo.c_phidonhang
+                WHERE c_donhang_id=%s AND ISNULL(daphanbo,0)=0
+              """,(id,))
+              extra=cur.fetchone()
+              if extra['n']!=0 or Decimal(str(extra['net'] or 0))!=0:
+                  raise RuntimeError('UNALLOCATED_FEE_CHANGED_ABORT')
+              if Decimal(str(po['amount']))==Decimal('197800.00'):
+                  print('ALREADY_CORRECT_NO_UPDATE')
+                  con.rollback()
+                  sys.exit(0)
+              if Decimal(str(po['amount']))!=Decimal('198800.00'):
+                  raise RuntimeError('STORED_AMOUNT_CHANGED_ABORT')
+              cur.execute("""
+                UPDATE dbo.c_donhang SET amount=%s
+                WHERE c_donhang_id=%s AND sochungtu=%s AND amount=%s
+                  AND md_trangthai_id='SOANTHAO' AND phanbodiscount=1
+              """,(Decimal('197800.00'),id,'242/POTTERYPOT-26',Decimal('198800.00')))
+              if cur.rowcount!=1:
+                  raise RuntimeError('UPDATE_NOT_SINGLE_ROW')
+              cur.execute("SELECT amount,totalamount FROM dbo.c_donhang WHERE c_donhang_id=%s",(id,))
+              revised=cur.fetchone()
+              if Decimal(str(revised['amount']))!=Decimal('197800.00') or Decimal(str(revised['totalamount']))!=Decimal('197800.00'):
+                  raise RuntimeError('TRIGGER_RESULT_MISMATCH')
+              con.commit()
+              print('TEST_PO_242_CORRECTION_COMMITTED')
+              cur.execute("SELECT amount,totalamount FROM dbo.c_donhang WHERE c_donhang_id=%s",(id,))
+              verified=cur.fetchone()
+              if Decimal(str(verified['amount']))!=Decimal('197800.00') or Decimal(str(verified['totalamount']))!=Decimal('197800.00'):
+                  raise RuntimeError('POST_COMMIT_READBACK_FAILED')
+              print('TEST_PO_242_READBACK_PASS')
+          except Exception as e:
+              con.rollback()
+              print('GUARDED_TEST_CORRECTION_FAILED',type(e).__name__,str(e) if isinstance(e,RuntimeError) else '')
+              sys.exit(1)
+          finally:
+              con.close()
+          PY
