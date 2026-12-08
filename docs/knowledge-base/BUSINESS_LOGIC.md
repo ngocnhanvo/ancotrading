@@ -284,21 +284,20 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 - Cột **Tổng số lượng cái** của Danh mục khai hải quan Mẫu 2 = số lượng chứng từ × số cái trong bộ.
 - Cột **SL cái cho từng mã hàng** trong Tờ khai hải quan cũng = số lượng xuất của mã hàng × số cái trong bộ, không chỉ hiện số cái/bộ. Ví dụ `B3`, `50` bộ → `150` cái (khách hàng xác nhận 2026-12-08).
 
-### Đồng bộ tên trên lưới Chi Tiết Hóa Đơn (2026-12-08)
+### Tên hóa đơn mới — hóa đơn cũ giữ nguyên (xác nhận 08/12/2026)
 
-**Confirmed requirement:** cột `Tên SP` trên `inc-hoadon.aspx -> grid_ds_chitiethoadon` phải hiển thị đúng công thức của bốn mẫu in hóa đơn: **chức năng + chủng loại + phụ kiện**, nối một dấu cách, không tự thêm dấu `+`; dấu `+` nằm sẵn trong nội dung thành phần phải được giữ nguyên.
+**Status: Confirmed.** Chỉ khi **tạo hóa đơn mới**, `Controllers/TaoPackingListController.ashx -> ProcessRequest()` ghi `c_hoadon_ct.ten_sanpham` theo công thức **chức năng + chủng loại + phụ kiện** bằng `AncoPrintProductHelper.BuildInvoiceDescription(string,string,string)`. Chỉ nối các thành phần bằng dấu cách, không tự thêm ký tự `+`; giữ nguyên dấu `+` vốn thuộc nội dung từng trường.
 
-**Where implemented:** `Controllers/HoaDonChiTietController.ashx -> load()` đọc ba thành phần qua `md_sanpham/md_chucnang/md_chungloai/md_phukien`, dùng `AncoPrintProductHelper.BuildInvoiceDescription(DataRow)` cho tên hiển thị của cả hóa đơn cũ, sau đó bỏ cột lookup trước khi xuất XML để bảo toàn thứ tự jqGrid. `Controllers/TaoPackingListController.ashx -> ProcessRequest()` dùng overload chung `BuildInvoiceDescription(string,string,string)` khi lưu `c_hoadon_ct.ten_sanpham` cho hóa đơn mới, bỏ thành phần `md_detai` trước kia. Không cập nhật hàng loạt bản ghi cũ; tên cũ trong DB là snapshot, lưới và mẫu in đều dựng mô tả từ dữ liệu sản phẩm hiện hành.
+**Hóa đơn cũ không thay đổi, kể cả khi mở lưới hay in lại.** `c_hoadon_ct.ten_sanpham` là giá trị snapshot đã lưu. `Controllers/HoaDonChiTietController.ashx -> load()` lấy nguyên `hd.ten_sanpham` vào cột `Tên SP` của `inc-hoadon.aspx -> grid_ds_chitiethoadon` (không ghép động từ danh mục sản phẩm). Bốn mẫu in `print_TTHD`, `print_TTHDVND`, `print_HDNFOBUSD`, `print_HDNFOBVND` cũng dùng trực tiếp `ct.ten_sanpham` đã lưu, không tái dựng tên khi in. Vì vậy, hóa đơn lập trước thời điểm áp dụng tiếp tục mang tên cũ ở cả lưới và mẫu in.
 
-**Verification scope:** C# helper regression và kiểm tra source CI; UI IIS test, dữ liệu DB test và mẫu in thực tế vẫn cần nghiệm thu trực tiếp trước khi kết luận đã triển khai hoàn chỉnh.
+**Không UPDATE hàng loạt dữ liệu lịch sử và không tự tạo/hiệu lực hóa đơn để test khi chưa được phép.** Với hóa đơn tạo sau khi runtime được cập nhật, tên mới đã đúng khi lưu; lưới và in sẽ hiển thị nguyên snapshot này. Kiểm chứng source/QA không đồng nghĩa đã deploy local/test; cần nghiệm thu hóa đơn mới thật trên môi trường test khi được phép.
 
 ### Hóa đơn
 
 - Diễn giải hóa đơn chỉ ghép **chức năng + chủng loại** và phụ kiện khi có, nối bằng **dấu cách, không chèn dấu `+`**; không thêm kiểu dáng, bộ/cái, kích thước, đề tài hay hậu tố hải quan. Áp dụng cho cả `In thông tin hóa đơn`, `In thông tin hóa đơn VNĐ`, `Hóa đơn nhập FOB USD` và `Hóa đơn nhập FOB VNĐ`.
 
 
-**Điều chỉnh 2026-12-08 theo ảnh góp ý khách:** bỏ ký hiệu `+` ở điểm nối **tên hàng + phụ kiện** trong các mẫu in INV/hải quan và hóa đơn. Không xóa ký tự `+` vốn là nội dung thực tế của trường dữ liệu và không thay đổi các dòng **phí (+)/(−)**. Where implemented: `App_Code/AncoPrintProductHelper.cs -> BuildCustomsDescription(), BuildInvoiceDescription()`; tác động tới hai mẫu hải quan và bốn mẫu hóa đơn gọi helper. Cần phân biệt thay đổi source/CI với nghiệm thu xuất file trên IIS test.
-
+**Chú ý phạm vi điều chỉnh 2026-12-08:** các mẫu in hóa đơn **không xóa hoặc tái dựng tên của hóa đơn cũ**. Việc bỏ dấu `+` tự chèn chỉ thực hiện khi **tạo tên hóa đơn mới**. Mẫu hải quan tiếp tục dùng quy tắc mô tả hải quan độc lập, và dấu `+` thuộc nội dung dữ liệu luôn được giữ lại.
 **Làm rõ 2026-12-08 (Confirmed):** Chỉ bỏ dấu `+` do chương trình tự chèn khi ghép tên/phụ kiện tại `BuildCustomsDescription()` và `BuildInvoiceDescription()`. Hai mẫu INV `PrintControllers/InPO/Invoice.aspx.cs` và `PrintControllers/InInvoice/Default.aspx.cs` chỉ đọc `mota_tienganh` đã lưu, không tự thêm dấu `+` lúc xuất; vì vậy giữ nguyên mọi dấu `+` trong trường dữ liệu, kể cả `Table + Leg`, `A+B`, `C++`, `(+)`. Không dùng Regex xóa dấu `+` dựa vào hình dạng chuỗi, không sửa DB. Cần nghiệm thu xuất Excel trên IIS test sau thay đổi.
 
 **Where implemented:**

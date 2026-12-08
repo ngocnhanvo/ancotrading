@@ -62,10 +62,10 @@ jobs:
                   Equal("Vitamin A + B X + Y",AncoPrintProductHelper.BuildInvoiceDescription(r),"LITERAL_SPACED_PLUS_IN_FIELDS_PRESERVED");
                   Equal("Bộ bàn xi măng Chân gỗ tràm",
                       AncoPrintProductHelper.BuildInvoiceDescription("Bộ bàn", "xi măng", "Chân gỗ tràm"),
-                      "NEW_INVOICE_GRID_NAME_MATCHES_PRINT");
+                      "NEW_INVOICE_SAVED_NAME_MATCHES_STANDARD");
                   Equal("Vitamin A + B X + Y",
                       AncoPrintProductHelper.BuildInvoiceDescription("Vitamin A + B", "", "X + Y"),
-                      "LITERAL_PLUS_PRESERVED_ACROSS_GRID_WRITER");
+                      "LITERAL_PLUS_PRESERVED_FOR_NEW_INVOICE");
                   Console.WriteLine("PRINT_DESCRIPTION_CSHARP_QA_PASS");
               }
           }
@@ -82,7 +82,11 @@ jobs:
           assert 'description = Append(description, "+ " + accessory);' not in helper
           for name in ("print_TTHD","print_TTHDVND","print_HDNFOBUSD","print_HDNFOBVND"):
               f=Path(f"PrintControllers/More/{name}.aspx.cs").read_text(encoding="utf-8-sig")
-              assert "AncoPrintProductHelper.BuildInvoiceDescription(row)" in f,name
+              assert "ct.ten_sanpham" in f,name
+              assert 'row["ten_sanpham"] =' not in f,name
+              assert "BuildInvoiceDescription" not in f,name
+              assert "cn.ten_tv as chucnang_tv" not in f,name
+              assert "left join md_phukien pk" not in f,name
           for name in ("InDanhMucKhaiHQ02","InToKhaiHQ"):
               f=Path(f"PrintControllers/{name}/Default.aspx.cs").read_text(encoding="utf-8-sig")
               assert "AncoPrintProductHelper.BuildCustomsDescription" in f,name
@@ -95,9 +99,10 @@ jobs:
           grid=Path("Controllers/HoaDonChiTietController.ashx").read_text(encoding="utf-8-sig")
           assert "dongHoaDon.ten_sanpham = AncoPrintProductHelper.BuildInvoiceDescription(" in writer
           assert "db.md_phukiens" in writer and "detai.tv_ngan" not in writer
-          assert 'row["ten_sanpham"] = AncoPrintProductHelper.BuildInvoiceDescription(row);' in grid
-          for component in ("chucnang_tv", "chungloai_tv", "phukien_tv"):
-              assert f"dt.Columns.Remove(\"{component}\")" in grid
-          assert "left join md_phukien pk on pk.md_phukien_id = sp.md_phukien_id" in grid
-          print("EIGHT_PRINT_CONSUMERS_AND_INVOICE_GRID_NAME_PASS")
+          # Existing invoices must never be recalculated during grid reads.
+          assert "hd.ten_sanpham," in grid
+          assert "AncoPrintProductHelper" not in grid
+          assert "left join md_sanpham" not in grid
+          assert 'row["ten_sanpham"] =' not in grid
+          print("OLD_INVOICE_GRID_AND_PRINT_SNAPSHOTS_PRESERVED_NEW_CREATION_ONLY_PASS")
           PY

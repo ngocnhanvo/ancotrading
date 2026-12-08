@@ -140,16 +140,9 @@ public class HoaDonChiTietController : IHttpHandler, IDisposable
                     hd.nguoicapnhat,
                     hd.mota,
                     hd.hoatdong,
-                    cn.ten_tv as chucnang_tv,
-                    cl.tv_ngan as chungloai_tv,
-                    pk.tv_ngan as phukien_tv,
                     ROW_NUMBER() OVER (ORDER BY {0} {1}) as RowNum
                 FROM 
                     c_hoadon_ct hd
-                    left join md_sanpham sp on sp.md_sanpham_id = hd.md_sanpham_id
-                    left join md_chucnang cn on cn.md_chucnang_id = sp.md_chucnang_id
-                    left join md_chungloai cl on cl.md_chungloai_id = sp.md_chungloai_id
-                    left join md_phukien pk on pk.md_phukien_id = sp.md_phukien_id
                 WHERE 
                     1=1
                     and hd.c_hoadon_id = N'{2}'
@@ -163,13 +156,6 @@ public class HoaDonChiTietController : IHttpHandler, IDisposable
         );
 
         var dt = mdbc.GetData(strsql, "@start", start, "@end", end);
-        // Display exactly the same composition as invoice print formats, including historic rows.
-        // Drop lookup-only columns before writing jqGrid XML: cell positions must match ColModel.
-        foreach (DataRow row in dt.Rows)
-            row["ten_sanpham"] = AncoPrintProductHelper.BuildInvoiceDescription(row);
-        dt.Columns.Remove("chucnang_tv");
-        dt.Columns.Remove("chungloai_tv");
-        dt.Columns.Remove("phukien_tv");
         string xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>";
         xml += "<rows>";
         xml += "<page>" + page + "</page>";
