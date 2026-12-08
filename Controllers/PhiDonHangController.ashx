@@ -130,6 +130,9 @@ public class PhiDonHangController : IHttpHandler, IDisposable
         }
 
         db.SubmitChanges();
+        // SQL trigger recalculates giahopdong. Reload it before recomputing order Amount.
+        db.Refresh(RefreshMode.OverwriteCurrentValues, donghangs);
+        Public.triggerDonHang(db, donhang, null, true);
 
         ok = true;
         msg = $@"Đã phân bổ {phis.Count} phí mới thành công.
@@ -218,6 +221,11 @@ Phí trừ thêm: {phiTru:N2}";
         decimal gianhap = get_gianhap(context, ma_dtkd_select);
 
         c_phidonhang m = db.c_phidonhangs.Single(p => p.c_phidonhang_id == context.Request.Form["id"]);
+        if (m.daphanbo.GetValueOrDefault(false))
+        {
+            jqGridHelper.Utils.writeResult(0, "Phí đã phân bổ vào dòng hàng, không thể sửa trực tiếp vì sẽ lệch giá hợp đồng.");
+            return;
+        }
         switch (dh.md_trangthai_id)
         {
             case "SOANTHAO":
@@ -258,6 +266,7 @@ Phí trừ thêm: {phiTru:N2}";
                     m.nguoicapnhat = UserUtils.getUser(context);
                     m.phi_vnd = phi_vnd;
                     db.SubmitChanges();
+                    Public.triggerDonHang(db, dh, null, true);
                 }
                 else
                 {
@@ -417,6 +426,7 @@ Phí trừ thêm: {phiTru:N2}";
 
                     db.c_phidonhangs.InsertOnSubmit(mnu);
                     db.SubmitChanges();
+                    Public.triggerDonHang(db, dh, null, true);
                 }
                 else
                 {
@@ -439,6 +449,11 @@ Phí trừ thêm: {phiTru:N2}";
     {
         String id = context.Request.Form["id"];
         c_phidonhang pdh = db.c_phidonhangs.FirstOrDefault(p => p.c_phidonhang_id.Equals(id));
+        if (pdh != null && pdh.daphanbo.GetValueOrDefault(false))
+        {
+            jqGridHelper.Utils.writeResult(0, "Phí đã phân bổ vào dòng hàng, không thể xóa trực tiếp vì sẽ lệch giá hợp đồng.");
+            return;
+        }
         c_donhang dh = db.c_donhangs.FirstOrDefault(p => p.c_donhang_id.Equals(pdh.c_donhang_id));
 
         switch (dh.md_trangthai_id)
@@ -446,6 +461,7 @@ Phí trừ thêm: {phiTru:N2}";
             case "SOANTHAO":
                 db.c_phidonhangs.DeleteOnSubmit(pdh);
                 db.SubmitChanges();
+                Public.triggerDonHang(db, dh, null, true);
                 break;
             case "HIEULUC":
                 jqGridHelper.Utils.writeResult(0, "Không thể tạo mới khi đơn hàng đã hiệu lực.!");
