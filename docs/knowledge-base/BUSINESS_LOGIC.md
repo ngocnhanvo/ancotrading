@@ -297,6 +297,10 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 
 **Correction 2026-12-08:** Đã điều chỉnh source cho các phản hồi trên; cần nghiệm thu mới với UI + Excel trên database test và kiểm tra bản Azure deploy trước khi đánh dấu đã xử lý hoàn tất.
 
+**Bằng chứng QA đọc-only ngày 2026-12-08:** GitHub Actions run `47979252319` kiểm tra mã nguồn của 2 mẫu HQ và 4 mẫu hóa đơn (PASS) và truy vấn đúng DB test `ancotrading.01.12.26` (PASS). Bộ `B3` có ba cấu hình cha `S4`, `S5`, `S6`, mỗi cấu hình có 3 dòng `md_bo_chitiet`. Không cộng cả ba cấu hình thành 9; `LoadPieceCountMap()` lấy hệ số 3 cho `B3`, nên 50 bộ B3 quy đổi 150 cái.
+
+**Nghiệp vụ hiệu lực DSDH (source-only, chưa nghiệm thu UI):** `Controllers/DanhSachDatHangController.ashx` -> `activePI()` xử lý hiệu lực một `c_danhsachdathang`, kiểm tra `md_trangthai_id` và `trangthai` theo NCC, đồng thời tạo `c_kehoachxuathang`, cập nhật trạng thái và trạng thái cấp PO. Không tự đổi SQL `md_trangthai_id='HIEULUC'` để thay thế luồng này. DSDH/3047/26 trên DB test tại thời điểm kiểm tra còn `SOANTHAO`, `trangthai=NULL`, có một dòng hàng và dòng đó có phụ kiện. Windows Bridge chưa trả phản hồi trong lượt kiểm tra nên chưa thực hiện hiệu lực hoặc xuất Excel live.
+
 **Related DB:**
 
 - `md_bo`, `md_bo_chitiet`
