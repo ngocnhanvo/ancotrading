@@ -728,9 +728,7 @@ public partial class PrintControllers_InInvoice_Default : System.Web.UI.Page
                 ir.CreateCell(1).SetCellValue(g_dt["ma_sanpham_khach"].ToString());
                 ir.GetCell(1).CellStyle = styleBorder12;
 
-                ir.CreateCell(2).SetCellValue(
-                    AncoPrintProductHelper.RemovePrintedNameJoinPlus(
-                        g_dt["mota_tienganh"].ToString()));
+                ir.CreateCell(2).SetCellValue(g_dt["mota_tienganh"].ToString());
                 ir.GetCell(2).CellStyle = styleBorder12;
 
                 ir.CreateCell(3).SetCellValue(double.Parse(g_dt["soluong"].ToString()));

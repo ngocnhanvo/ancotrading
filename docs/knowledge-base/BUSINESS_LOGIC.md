@@ -291,7 +291,7 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 
 **Điều chỉnh 2026-12-08 theo ảnh góp ý khách:** bỏ ký hiệu `+` ở điểm nối **tên hàng + phụ kiện** trong các mẫu in INV/hải quan và hóa đơn. Không xóa ký tự `+` vốn là nội dung thực tế của trường dữ liệu và không thay đổi các dòng **phí (+)/(−)**. Where implemented: `App_Code/AncoPrintProductHelper.cs -> BuildCustomsDescription(), BuildInvoiceDescription()`; tác động tới hai mẫu hải quan và bốn mẫu hóa đơn gọi helper. Cần phân biệt thay đổi source/CI với nghiệm thu xuất file trên IIS test.
 
-**Bổ sung cho mẫu INV:** `PrintControllers/InPO/Invoice.aspx.cs` và `PrintControllers/InInvoice/Default.aspx.cs` in mô tả tiếng Anh `mota_tienganh` đã lưu. Chỉ trong kết quả in (không ghi lại DB), loại dấu `+` đứng riêng giữa các phần tên, ví dụ `Table + Leg` → `Table Leg`, qua `AncoPrintProductHelper.RemovePrintedNameJoinPlus()`. Không xóa dấu cộng thuộc nội dung thực như `A+B`/`C++` hoặc nhãn phí `(+)`. Phạm vi đã đối chiếu source: **2 mẫu INV, 4 mẫu hóa đơn, 2 mẫu hải quan**. Cần nghiệm thu xuất file trên IIS test để kết luận hoạt động thực tế.
+**Làm rõ 2026-12-08 (Confirmed):** Chỉ bỏ dấu `+` do chương trình tự chèn khi ghép tên/phụ kiện tại `BuildCustomsDescription()` và `BuildInvoiceDescription()`. Hai mẫu INV `PrintControllers/InPO/Invoice.aspx.cs` và `PrintControllers/InInvoice/Default.aspx.cs` chỉ đọc `mota_tienganh` đã lưu, không tự thêm dấu `+` lúc xuất; vì vậy giữ nguyên mọi dấu `+` trong trường dữ liệu, kể cả `Table + Leg`, `A+B`, `C++`, `(+)`. Không dùng Regex xóa dấu `+` dựa vào hình dạng chuỗi, không sửa DB. Cần nghiệm thu xuất Excel trên IIS test sau thay đổi.
 
 **Where implemented:**
 

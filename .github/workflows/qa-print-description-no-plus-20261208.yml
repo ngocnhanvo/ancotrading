@@ -54,10 +54,10 @@ jobs:
                   r["chucnang_tv"]="";
                   r["chungloai_tv"]="  xi măng  ";
                   Equal("xi măng Chân gỗ tràm",AncoPrintProductHelper.BuildInvoiceDescription(r),"NO_LEADING_PLUS_OR_EXTRA_SPACE");
-                  Equal("Table Leg Solid",AncoPrintProductHelper.RemovePrintedNameJoinPlus("Table + Leg + Solid"),"INV_PRINT_STORED_NAME_NO_JOIN_PLUS");
-                  Equal("Table Leg",AncoPrintProductHelper.RemovePrintedNameJoinPlus("Table  +  Leg"),"INV_PRINT_MULTISPACE_PLUS");
-                  Equal("C++ A+B",AncoPrintProductHelper.RemovePrintedNameJoinPlus("C++ A+B"),"LITERAL_PLUS_PRESERVED");
-                  Equal("Fees (+) 300",AncoPrintProductHelper.RemovePrintedNameJoinPlus("Fees (+) 300"),"FEE_LABEL_PRESERVED");
+                  r["chucnang_tv"]="Vitamin A + B";
+                  r["chungloai_tv"]="";
+                  r["phukien_tv"]="X + Y";
+                  Equal("Vitamin A + B X + Y",AncoPrintProductHelper.BuildInvoiceDescription(r),"LITERAL_SPACED_PLUS_IN_FIELDS_PRESERVED");
                   Console.WriteLine("PRINT_DESCRIPTION_CSHARP_QA_PASS");
               }
           }
@@ -77,9 +77,10 @@ jobs:
           for name in ("InDanhMucKhaiHQ02","InToKhaiHQ"):
               f=Path(f"PrintControllers/{name}/Default.aspx.cs").read_text(encoding="utf-8-sig")
               assert "AncoPrintProductHelper.BuildCustomsDescription" in f,name
-          for path in ("PrintControllers/InPO/Invoice.aspx.cs",
-                       "PrintControllers/InInvoice/Default.aspx.cs"):
-              source=Path(path).read_text(encoding="utf-8-sig")
-              assert "AncoPrintProductHelper.RemovePrintedNameJoinPlus(" in source, path
-          print("EIGHT_PRINT_CONSUMERS_PASS")
+          inv_po=Path("PrintControllers/InPO/Invoice.aspx.cs").read_text(encoding="utf-8-sig")
+          inv_pk=Path("PrintControllers/InInvoice/Default.aspx.cs").read_text(encoding="utf-8-sig")
+          assert "SetCellValue(dt.Rows[i][e_value[j]].ToString())" in inv_po
+          assert 'SetCellValue(g_dt["mota_tienganh"].ToString())' in inv_pk
+          assert "RemovePrintedNameJoinPlus" not in helper+inv_po+inv_pk
+          print("EIGHT_PRINT_CONSUMERS_PRESERVE_EXISTING_PLUS_PASS")
           PY
