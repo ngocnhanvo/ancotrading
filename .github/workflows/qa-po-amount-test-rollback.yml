@@ -1,0 +1,116 @@
+name: QA P/O Amount update in TEST transaction (always rollback)
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/qa-po-amount-test-rollback.yml
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  rollback-safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --disable-pip-version-check 'pymssql==2.3.7'
+      - name: Update one draft TEST PO Amount then roll back and read back
+        shell: bash
+        env:
+          SQL_SERVER: ${{ secrets.ANCOTRADING_SQL_SERVER }}
+          SQL_DATABASE: ${{ secrets.ANCOTRADING_SQL_DATABASE }}
+          SQL_USER: ${{ secrets.ANCOTRADING_SQL_USER }}
+          SQL_PASSWORD: ${{ secrets.ANCOTRADING_SQL_PASSWORD }}
+        run: |
+          set +x
+          python - <<'PY'
+          import os,sys
+          from decimal import Decimal
+          import pymssql
+          need=('SQL_SERVER','SQL_DATABASE','SQL_USER','SQL_PASSWORD')
+          if any(not os.getenv(x) for x in need):
+              raise SystemExit("TEST_ONLY_MISSING_SQL_SECRETS")
+          server=os.environ['SQL_SERVER'].strip()
+          port=None
+          if ',' in server and server.rsplit(',',1)[1].isdigit():
+              server,port=server.rsplit(',',1)
+          kw=dict(server=server,user=os.environ['SQL_USER'],
+                  password=os.environ['SQL_PASSWORD'],database=os.environ['SQL_DATABASE'],
+                  autocommit=False,as_dict=True,login_timeout=12,timeout=25)
+          if port: kw['port']=str(port)
+          con=pymssql.connect(**kw)
+          target='242/POTTERYPOT-26'
+          try:
+              cur=con.cursor()
+              cur.execute('SET XACT_ABORT ON; SET LOCK_TIMEOUT 2500')
+              cur.execute('SELECT DB_NAME() AS db')
+              if cur.fetchone()['db']!='ancotrading.01.12.26':
+                  raise RuntimeError('TEST_DATABASE_GUARD_FAILED')
+              print('TEST_DATABASE_GUARD_PASS')
+              cur.execute("""
+                SELECT t.name, OBJECT_DEFINITION(t.object_id) AS body
+                FROM sys.triggers t WHERE t.parent_id=OBJECT_ID('dbo.c_donhang')
+              """)
+              bodies=[str(row['body'] or '').lower() for row in cur.fetchall()]
+              if not bodies:
+                  raise RuntimeError('TRIGGER_AUDIT_UNAVAILABLE')
+              unsafe=('xp_cmdshell','sp_send_dbmail','sp_oacreate','http://','https://',
+                      'openrowset','openquery','linked server')
+              if any(phrase in body for body in bodies for phrase in unsafe):
+                  raise RuntimeError('TRIGGER_EXTERNAL_EFFECT_RISK_STOP')
+              print('TRIGGER_EXTERNAL_EFFECT_STATIC_GUARD_PASS')
+              cur.execute("""
+                SELECT c_donhang_id,sochungtu,md_trangthai_id,amount,totalamount
+                FROM dbo.c_donhang WITH (UPDLOCK,HOLDLOCK)
+                WHERE sochungtu=%s
+              """,(target,))
+              rows=cur.fetchall()
+              if len(rows)!=1 or rows[0]['md_trangthai_id']!='SOANTHAO':
+                  raise RuntimeError('DRAFT_ROW_GUARD_FAILED')
+              po=rows[0]
+              old=Decimal(str(po['amount']))
+              if old!=Decimal('198800.00'):
+                  raise RuntimeError('EXPECTED_AMOUNT_CHANGED_ABORT')
+              def child_signature(id):
+                  cur.execute("""
+                    SELECT COUNT(*) AS n,
+                           CHECKSUM_AGG(BINARY_CHECKSUM(soluong,giahopdong,phi,phitru,discount)) AS sig
+                    FROM dbo.c_dongdonhang WHERE c_donhang_id=%s
+                  """,(id,))
+                  return cur.fetchone()
+              before=child_signature(po['c_donhang_id'])
+              print('DRAFT_PO_SAFE_TO_TEST',target)
+              cur.execute("""
+                UPDATE dbo.c_donhang SET amount=%s
+                WHERE c_donhang_id=%s AND md_trangthai_id='SOANTHAO'
+              """,(Decimal('197800.00'),po['c_donhang_id']))
+              if cur.rowcount!=1:
+                  raise RuntimeError('NO_SINGLE_ROW_UPDATED')
+              cur.execute('SELECT amount,totalamount FROM dbo.c_donhang WHERE c_donhang_id=%s',(po['c_donhang_id'],))
+              mid=cur.fetchone()
+              after=child_signature(po['c_donhang_id'])
+              print('IN_TRANSACTION_AMOUNT',str(mid['amount']))
+              print('IN_TRANSACTION_TOTALAMOUNT',str(mid['totalamount']))
+              print('CHILD_SIGNATURE_UNCHANGED',int(before['n']==after['n'] and before['sig']==after['sig']))
+              if before['n']!=after['n'] or before['sig']!=after['sig']:
+                  raise RuntimeError('CHILD_ROWS_CHANGED_BY_AMOUNT_TRIGGER')
+              if Decimal(str(mid['amount']))!=Decimal('197800.00'):
+                  raise RuntimeError('IN_TRANSACTION_AMOUNT_MISMATCH')
+              con.rollback()
+              cur.execute('SELECT amount,totalamount FROM dbo.c_donhang WHERE c_donhang_id=%s',(po['c_donhang_id'],))
+              end=cur.fetchone()
+              if Decimal(str(end['amount']))!=old:
+                  raise RuntimeError('ROLLBACK_FAILED')
+              restored=child_signature(po['c_donhang_id'])
+              if before['n']!=restored['n'] or before['sig']!=restored['sig']:
+                  raise RuntimeError('CHILD_ROLLBACK_FAILED')
+              print('TRANSACTION_ROLLBACK_VERIFIED')
+              print('NO_PERSISTENT_TEST_DB_CHANGE')
+          except Exception as e:
+              con.rollback()
+              print('QA_TRANSACTION_BLOCKED',type(e).__name__,str(e) if isinstance(e,RuntimeError) else '')
+              sys.exit(1)
+          finally:
+              con.rollback()
+              con.close()
+          PY
