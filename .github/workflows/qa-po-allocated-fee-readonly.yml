@@ -23,6 +23,7 @@ jobs:
           printing = Path("PrintControllers/InDonHang/Default.aspx.cs").read_text(encoding="utf-8-sig")
           fees = Path("Controllers/PhiDonHangController.ashx").read_text(encoding="utf-8-sig")
           assert "&& !phi.daphanbo.GetValueOrDefault(false)" in public
+          assert "totalQuantity = ddh.Sum(p => p.soluong).GetValueOrDefault(0);" in public
           assert "&& !p.daphanbo.GetValueOrDefault(false)" in printing
           assert "foreach (c_phidonhang phi_1 in phiCongChuaPhanBo)" in printing
           assert "foreach (c_phidonhang phi_2 in phiTruChuaPhanBo)" in printing
@@ -159,6 +160,11 @@ jobs:
                       print("SAMPLE_POs_WITH_ALLOCATED_FEES",sum(1 for r in rows if r["allocated_count"]))
                       for row in rows:
                           difference=Decimal(str(row["saved"]))-Decimal(str(row["expected"]))
+                          print("SAMPLE_AMOUNT",row["sochungtu"],"saved="+str(row["saved"]),
+                                "expected="+str(row["expected"]),"difference="+str(difference),
+                                "allocated_fee_count="+str(row["allocated_count"]),
+                                "unallocated_plus="+str(row["plus_unallocated"]),
+                                "unallocated_minus="+str(row["minus_unallocated"]))
                           print("SAMPLE_AMOUNT_MISMATCH",int(abs(difference)>Decimal("0.02")))
                       cur.execute("""
                         SELECT t.name,t.is_disabled,OBJECT_DEFINITION(t.object_id) AS body
@@ -167,9 +173,13 @@ jobs:
                           AND t.name IN ('updateAmount','updateDongDonHangWhenDonHangChanged')
                       """)
                       for trig in cur.fetchall():
+                          import re
                           body=str(trig["body"] or "").lower()
+                          affected_lines=bool(re.search(r"update\\s+(?:dbo\\.)?\\[?c_dongdonhang\\]?",body))
+                          update_guards=sorted(set(re.findall(r"update\\s*\\(\\s*([a-z_][a-z0-9_]*)\\s*\\)",body)))
                           print("PO_HEADER_TRIGGER",trig["name"],"ENABLED" if not trig["is_disabled"] else "DISABLED",
-                                "WRITES_ORDER_LINES" if ("update c_dongdonhang" in body or "update dbo.c_dongdonhang" in body) else "NO_DIRECT_ORDER_LINES_WRITE")
+                                "WRITES_ORDER_LINES" if affected_lines else "NO_DIRECT_ORDER_LINES_WRITE",
+                                "UPDATE_GUARDS",",".join(update_guards) or "NONE")
                       print("READ_ONLY_TEST_DB_AUDIT_COMPLETE")
           except (pymssql.OperationalError,pymssql.DatabaseError) as ex:
               print("TEST_DB_QA_CONNECTION_OR_QUERY_FAILED",type(ex).__name__)
