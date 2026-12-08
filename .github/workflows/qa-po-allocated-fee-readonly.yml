@@ -212,6 +212,28 @@ jobs:
                                 "PHI",int("phi" in body),
                                 "DISCOUNT",int("discount" in body),
                                 "AMOUNT",int("amount" in body))
+                      cur.execute("SELECT c_donhang_id FROM dbo.c_donhang WHERE sochungtu=%s",("002/REDFIELD-26",))
+                      effective=cur.fetchone()
+                      if effective:
+                          cur.execute("""
+                            SELECT s.name AS schema_name,t.name AS table_name
+                            FROM sys.tables t
+                            JOIN sys.schemas s ON s.schema_id=t.schema_id
+                            JOIN sys.columns c ON c.object_id=t.object_id
+                            WHERE c.name='c_donhang_id' AND s.name='dbo'
+                            ORDER BY t.name
+                          """)
+                          table_names=[row["table_name"] for row in cur.fetchall()]
+                          protected={"c_donhang","c_dongdonhang","c_phidonhang"}
+                          linked=0
+                          for table in table_names:
+                              if table in protected: continue
+                              cur.execute("SELECT COUNT_BIG(1) AS n FROM dbo.["+table+"] WHERE c_donhang_id=%s",(effective["c_donhang_id"],))
+                              count=cur.fetchone()["n"]
+                              if count:
+                                  linked+=1
+                                  print("EFFECTIVE_PO_RELATED_TABLE_COUNT",table,count)
+                          print("EFFECTIVE_PO_RELATED_TABLES_WITH_ROWS",linked)
                       print("READ_ONLY_TEST_DB_AUDIT_COMPLETE")
           except (pymssql.OperationalError,pymssql.DatabaseError) as ex:
               print("TEST_DB_QA_CONNECTION_OR_QUERY_FAILED",type(ex).__name__)
