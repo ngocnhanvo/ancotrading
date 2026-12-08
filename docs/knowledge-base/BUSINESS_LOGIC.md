@@ -308,3 +308,22 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 - `dbo.taoKichThuocSP`
 
 **Acceptance evidence:** UI/file export/source/DB coverage on localhost test included Cái, S/L/B, X1–X6 and products with/without phụ kiện; detailed navigation/evidence is recorded in `docs/AGENT_UI_NAVIGATION.md`.
+
+
+## P/O — chênh lệch giữa Amount lưới và tổng tiền bản in khi phân bổ phí (2026-12-08)
+
+**Status: Inferred; chưa thay đổi nghiệp vụ.** Khách hàng muốn: phí có daphanbo=true không xuất hiện ở dòng phí riêng; phí daphanbo=false/NULL giữ như cũ; Amount trên lưới P/O khớp tổng tiền PDF/XLS. Chưa có quyết định liệu c_donhang.amount đã lưu có phải được sửa theo, vì thay đổi có thể tác động báo cáo/thanh toán.
+
+**Bằng chứng source:** PrintControllers/InDonHang/Default.aspx.cs xuất PDF/XLS bằng giahopdong từng dòng, rồi cộng/trừ mọi c_phidonhang theo phitang, chưa xét daphanbo. Controllers/PhiDonHangController.ashx -> phanBoPhi đã cộng phí vào c_dongdonhang.phi/phitru và ghi snapshot phi_pb/phitru_pb, đánh dấu daphanbo=true. Controllers/DonHangController.ashx -> load xuất dh.amount lên grid_ds_po trong inc-po.aspx, không lấy tổng vừa tính theo bản in.
+
+**Bằng chứng DB test, chỉ đọc (08/12/2026, ancotrading.01.12.26):**
+- Mẫu có phí đã phân bổ: tổng soluong*giahopdong = 197800; phí đã phân bổ = 1000; c_donhang.amount = 198800. Loại dòng phí riêng làm tổng bản in dự kiến 197800 nhưng Amount lưu vẫn 198800.
+- Mẫu chưa phân bổ: tổng soluong*giahopdong = 4610.52; phí chưa phân bổ = 410; c_donhang.amount = 4910.52, trong khi phép cộng Excel hiện tại có thể ra 5020.52 (chênh 110). Discount PO và discount dòng đều bằng 0; không tự quy lỗi này cho discount.
+- SQL trigger updateAmount đang disabled tại test; sys.sql_modules cho thấy insertdonhang, updateCBMCBFPO và nhiều báo cáo có dùng c_donhang.amount/totalamount. Không tự ý UPDATE dữ liệu đã lưu hoặc trigger trong khi nguồn tổng tiền nghiệp vụ chưa thống nhất.
+- Chỉ thay XML grid mà giữ sort/filter theo dh.amount có nguy cơ sắp xếp/lọc không khớp số hiển thị.
+
+**Phạm vi cần phân xử:** Đổi riêng phần trình bày P/O/Excel/lưới giữ DB amount gốc, hay điều chỉnh luôn giá trị persisted và những consumer downstream? Trước khi quyết định không triển khai một bản sửa nửa vời, tránh che mất sai lệch số liệu.
+
+**UI:** Lượt kiểm tra mới 08/12/2026 trên http://localhost/ancotrading/ trả TARGET_TAB_NOT_FOUND, chưa nghiệm thu live. Ảnh Zalo và DB test có thể không ở cùng thời điểm/trạng thái.
+
+**Where implemented:** PrintControllers/InDonHang/Default.aspx.cs; Controllers/DonHangController.ashx -> load; Controllers/PhiDonHangController.ashx -> phanBoPhi; inc-po.aspx; DB c_phidonhang.daphanbo, c_dongdonhang.giahopdong, c_donhang.amount.
