@@ -78,7 +78,7 @@ jobs:
           from pathlib import Path
           helper=Path("App_Code/AncoPrintProductHelper.cs").read_text(encoding="utf-8-sig")
           assert helper.count('description = Append(description, accessory);') == 1
-                    assert 'return JoinParts(functionName, categoryName, accessoryName);' in helper
+          assert 'return JoinParts(functionName, categoryName, accessoryName);' in helper
           assert 'description = Append(description, "+ " + accessory);' not in helper
           for name in ("print_TTHD","print_TTHDVND","print_HDNFOBUSD","print_HDNFOBVND"):
               f=Path(f"PrintControllers/More/{name}.aspx.cs").read_text(encoding="utf-8-sig")
