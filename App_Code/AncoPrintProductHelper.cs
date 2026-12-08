@@ -94,6 +94,16 @@ public static class AncoPrintProductHelper
         return description;
     }
 
+    // Only strip a standalone '+' used as a separator between printed name parts.
+    // Keep real product text such as A+B or C++, and never modify stored data.
+    public static string RemovePrintedNameJoinPlus(string description)
+    {
+        return System.Text.RegularExpressions.Regex.Replace(
+            description ?? string.Empty,
+            @"(?<=\S)\s+\+\s+(?=\S)",
+            " ");
+    }
+
     private static bool IsPieceUnit(string unitLabel)
     {
         return string.Equals(

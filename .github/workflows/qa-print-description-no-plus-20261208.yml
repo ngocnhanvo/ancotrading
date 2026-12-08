@@ -54,6 +54,10 @@ jobs:
                   r["chucnang_tv"]="";
                   r["chungloai_tv"]="  xi măng  ";
                   Equal("xi măng Chân gỗ tràm",AncoPrintProductHelper.BuildInvoiceDescription(r),"NO_LEADING_PLUS_OR_EXTRA_SPACE");
+                  Equal("Table Leg Solid",AncoPrintProductHelper.RemovePrintedNameJoinPlus("Table + Leg + Solid"),"INV_PRINT_STORED_NAME_NO_JOIN_PLUS");
+                  Equal("Table Leg",AncoPrintProductHelper.RemovePrintedNameJoinPlus("Table  +  Leg"),"INV_PRINT_MULTISPACE_PLUS");
+                  Equal("C++ A+B",AncoPrintProductHelper.RemovePrintedNameJoinPlus("C++ A+B"),"LITERAL_PLUS_PRESERVED");
+                  Equal("Fees (+) 300",AncoPrintProductHelper.RemovePrintedNameJoinPlus("Fees (+) 300"),"FEE_LABEL_PRESERVED");
                   Console.WriteLine("PRINT_DESCRIPTION_CSHARP_QA_PASS");
               }
           }
@@ -73,5 +77,9 @@ jobs:
           for name in ("InDanhMucKhaiHQ02","InToKhaiHQ"):
               f=Path(f"PrintControllers/{name}/Default.aspx.cs").read_text(encoding="utf-8-sig")
               assert "AncoPrintProductHelper.BuildCustomsDescription" in f,name
-          print("SIX_PRINT_CONSUMERS_PASS")
+          for path in ("PrintControllers/InPO/Invoice.aspx.cs",
+                       "PrintControllers/InInvoice/Default.aspx.cs"):
+              source=Path(path).read_text(encoding="utf-8-sig")
+              assert "AncoPrintProductHelper.RemovePrintedNameJoinPlus(" in source, path
+          print("EIGHT_PRINT_CONSUMERS_PASS")
           PY

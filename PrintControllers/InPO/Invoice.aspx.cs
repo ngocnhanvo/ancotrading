@@ -435,6 +435,10 @@ public partial class PrintControllers_Invoice_Default : System.Web.UI.Page
                         row_t.CreateCell(cell_t).CellFormula = String.Format("D{0} * F{0}", row + 1);
                     else if (e_value[j] == "")
                         row_t.CreateCell(cell_t).SetCellValue("");
+                    else if (e_value[j] == "mota_tienganh")
+                        row_t.CreateCell(cell_t).SetCellValue(
+                            AncoPrintProductHelper.RemovePrintedNameJoinPlus(
+                                dt.Rows[i][e_value[j]].ToString()));
                     else
                         row_t.CreateCell(cell_t).SetCellValue(dt.Rows[i][e_value[j]].ToString()); ;
                     cell_t++;
