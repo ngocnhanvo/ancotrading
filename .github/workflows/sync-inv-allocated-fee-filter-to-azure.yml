@@ -1,0 +1,130 @@
+name: Sync INV allocated-fee filter to Azure master
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/sync-inv-allocated-fee-filter-to-azure.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anco-inv-allocated-fee-filter-to-azure
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE_SHA: 9fbb2f390511e9a26aea709ad46dcce0bc0538cb
+      SOURCE_SHA: ca9d54b1e433efe4602a7856c119dc18bab0aba4
+      TARGET: Controllers/TaoPackingListController.ashx
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+
+    steps:
+      - name: Checkout GitHub history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify approved GitHub patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git cat-file -e "$BASE_SHA^{commit}"
+          git cat-file -e "$SOURCE_SHA^{commit}"
+          git merge-base --is-ancestor "$SOURCE_SHA" HEAD
+          test "$(git diff --name-only "$BASE_SHA" "$SOURCE_SHA")" = "$TARGET"
+          git -c core.whitespace=cr-at-eol diff --check "$BASE_SHA" "$SOURCE_SHA" -- "$TARGET"
+          python3 - <<'PY'
+          import os, subprocess
+          target=os.environ["TARGET"]
+          def blob(rev):
+              return subprocess.run(["git","show",f"{rev}:{target}"],check=True,capture_output=True).stdout.decode("utf-8-sig").replace("\r\n","\n")
+          old=blob(os.environ["BASE_SHA"])
+          new=blob(os.environ["SOURCE_SHA"])
+          pairs=[
+            ("where phitang = 1 and c_donhang_id =","where phitang = 1 and isnull(daphanbo, 0) = 0 and c_donhang_id ="),
+            ("where phitang = 0 and c_donhang_id =","where phitang = 0 and isnull(daphanbo, 0) = 0 and c_donhang_id ="),
+            (' and phitang = 1"));',' and phitang = 1 and isnull(daphanbo, 0) = 0"));'),
+            (' and phitang = 0"));',' and phitang = 0 and isnull(daphanbo, 0) = 0"));'),
+          ]
+          expected=old
+          for before,after in pairs:
+              if expected.count(before)!=1:
+                  raise RuntimeError("Unexpected source baseline for: "+before)
+              expected=expected.replace(before,after,1)
+          if expected!=new:
+              raise RuntimeError("Approved source commit contains more than the four fee filters")
+          if new.count("isnull(daphanbo, 0) = 0")<4:
+              raise RuntimeError("Approved source missing allocation filters")
+          print("SOURCE_PATCH_VALIDATED")
+          PY
+
+      - name: Apply guarded patch to Azure master
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT" || { echo 'Azure PAT missing - no write performed'; exit 1; }
+          AUTH="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          AZURE_DIR="$RUNNER_TEMP/azure-master"
+          git -c "http.extraheader=$AUTH" clone --quiet --depth 1 --branch master --single-branch "$AZURE_URL" "$AZURE_DIR"
+          echo "AZURE_BEFORE=$(git -C "$AZURE_DIR" rev-parse HEAD)"
+
+          python3 - "$AZURE_DIR/$TARGET" <<'PY'
+          import pathlib, sys
+          path=pathlib.Path(sys.argv[1])
+          raw=path.read_bytes()
+          enc="utf-16" if raw.startswith(b"\xff\xfe") else ("utf-8-sig" if raw.startswith(b"\xef\xbb\xbf") else "utf-8")
+          text=raw.decode(enc)
+          if text.encode(enc)!=raw:
+              raise RuntimeError("Azure encoding round-trip failed")
+
+          pairs=[
+            ("where phitang = 1 and c_donhang_id =","where phitang = 1 and isnull(daphanbo, 0) = 0 and c_donhang_id ="),
+            ("where phitang = 0 and c_donhang_id =","where phitang = 0 and isnull(daphanbo, 0) = 0 and c_donhang_id ="),
+            (' and phitang = 1"));',' and phitang = 1 and isnull(daphanbo, 0) = 0"));'),
+            (' and phitang = 0"));',' and phitang = 0 and isnull(daphanbo, 0) = 0"));'),
+          ]
+
+          changed=0
+          for before,after in pairs:
+              old_count=text.count(before)
+              new_count=text.count(after)
+              if old_count==1 and new_count==0:
+                  text=text.replace(before,after,1)
+                  changed+=1
+              elif old_count==0 and new_count==1:
+                  pass
+              else:
+                  raise RuntimeError(f"Azure target conflict for fee filter: old={old_count}, new={new_count}, token={before}")
+
+          if text.count("isnull(daphanbo, 0) = 0")<4:
+              raise RuntimeError("Azure patched file missing allocation filters")
+          if changed:
+              path.write_bytes(text.encode(enc))
+              print(f"AZURE_TARGET_PATCHED={changed}")
+          else:
+              print("AZURE_TARGET_ALREADY_PATCHED")
+          PY
+
+          git -C "$AZURE_DIR" add -- "$TARGET"
+          git -C "$AZURE_DIR" -c core.whitespace=cr-at-eol diff --cached --check
+
+          if git -C "$AZURE_DIR" diff --cached --quiet; then
+            echo "AZURE_ALREADY_SYNCED"
+            exit 0
+          fi
+
+          test "$(git -C "$AZURE_DIR" diff --cached --name-only)" = "$TARGET"
+          git -C "$AZURE_DIR" -c user.name="AncoTrading GitHub Sync" -c user.email="actions@users.noreply.github.com" commit -m "fix(invoice): skip PO fees already allocated to item lines"
+          git -C "$AZURE_DIR" -c "http.extraheader=$AUTH" push origin HEAD:refs/heads/master
+
+          EXPECTED="$(git -C "$AZURE_DIR" rev-parse HEAD)"
+          ACTUAL="$(git -c "http.extraheader=$AUTH" ls-remote "$AZURE_URL" refs/heads/master | cut -f1)"
+          test "$EXPECTED" = "$ACTUAL"
+          echo "AZURE_MASTER_SYNC_SUCCESS=$ACTUAL"
