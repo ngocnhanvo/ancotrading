@@ -112,32 +112,6 @@ The allocation calculates per-unit add/subtract fees from active `c_phidonhang` 
 
 ---
 
-## Invoice — chỉ mang phí PO chưa phân bổ sang INV mới
-
-**Status: Confirmed (2026-12-09)**
-
-Khi tạo Packing List / Invoice từ phiếu xuất của PO, các khoản phí PO trong `c_phidonhang` được đưa sang các trường phí riêng của Invoice chỉ khi khoản phí đó **chưa được phân bổ vào dòng hàng**:
-
-- `daphanbo = 1`: phí đã nằm trong giá trị dòng PO, vì vậy **không** đưa lại sang `c_packinginvoice.giatricong_po`, `giatritru_po`, `diengiaicong_po`, `diengiaitru_po`.
-- `daphanbo = 0` hoặc `NULL`: giữ hành vi cũ, phí cộng/trừ và diễn giải tiếp tục được mang sang Invoice.
-- Quy tắc áp dụng khi **tạo Invoice mới**. Invoice lịch sử không bị cập nhật ngược.
-
-Mục đích là tránh tính cùng một khoản phí hai lần: một lần trong giá dòng hàng sau phân bổ và một lần nữa ở phần phí riêng trên Invoice.
-
-**Where implemented:**
-
-- `Controllers/TaoPackingListController.ashx` -> `ProcessRequest(HttpContext context)`, đoạn tổng hợp `c_phidonhang` thành `phi_tang`, `phi_giam`, `diendai_phitang`, `diendai_phigiam`.
-- Nguồn trạng thái phân bổ: `c_phidonhang.daphanbo`, được đặt khi `Controllers/PhiDonHangController.ashx -> phanBoPhi(HttpContext context)` phân bổ phí vào các dòng PO.
-
-**UAT 2026-12-09:**
-
-- `001/AEPIC-26`: phí cộng 500 đã phân bổ; Invoice UAT mới nhận `giatricong_po = 0` và không mang diễn giải phí PO.
-- `001/DPI Import-24`: phí chưa phân bổ; Invoice UAT vẫn nhận `giatricong_po = 200`, `giatritru_po = 1781`, diễn giải tương ứng.
-- Invoice AEPIC cũ trước thay đổi vẫn giữ phí 500, xác nhận không sửa lịch sử.
-- Các Invoice UAT tạo để kiểm thử đã được xóa khỏi DB test sau khi nghiệm thu.
-
----
-
 ## PO — order-line fee editability
 
 ### `phi` / "Phí cộng" is intended to be editable by default
