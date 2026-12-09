@@ -287,10 +287,10 @@ public class TaoPackingListController : IHttpHandler
                 check_phidh = (int)mdbc.ExecuteScalar("select count(*) as count from c_dongpklinv where c_donhang_id ='" + rdh["c_donhang_id"].ToString() + "'");
                 if (check_phidh == 0)
                 {
-                    phi_tang += ((decimal)mdbc.ExecuteScalar("select coalesce(sum(phi), 0) from c_phidonhang where phitang = 1 and isnull(daphanbo, 0) = 0 and c_donhang_id ='" + rdh["c_donhang_id"] + "'"));
-                    phi_giam += ((decimal)mdbc.ExecuteScalar("select coalesce(sum(phi), 0) from c_phidonhang where phitang = 0 and isnull(daphanbo, 0) = 0 and c_donhang_id ='" + rdh["c_donhang_id"] + "'"));
-                    diendai_phitang += ((string)mdbc.ExecuteScalar("select top(1) mota from c_phidonhang where c_donhang_id ='" + rdh["c_donhang_id"] + "' and phitang = 1 and isnull(daphanbo, 0) = 0"));
-                    diendai_phigiam += ((string)mdbc.ExecuteScalar("select top(1) mota from c_phidonhang where c_donhang_id ='" + rdh["c_donhang_id"] + "' and phitang = 0 and isnull(daphanbo, 0) = 0"));
+                    phi_tang += ((decimal)mdbc.ExecuteScalar("select coalesce(sum(phi), 0) from c_phidonhang where phitang = 1 and c_donhang_id ='" + rdh["c_donhang_id"] + "'"));
+                    phi_giam += ((decimal)mdbc.ExecuteScalar("select coalesce(sum(phi), 0) from c_phidonhang where phitang = 0 and c_donhang_id ='" + rdh["c_donhang_id"] + "'"));
+                    diendai_phitang += ((string)mdbc.ExecuteScalar("select top(1) mota from c_phidonhang where c_donhang_id ='" + rdh["c_donhang_id"] + "' and phitang = 1"));
+                    diendai_phigiam += ((string)mdbc.ExecuteScalar("select top(1) mota from c_phidonhang where c_donhang_id ='" + rdh["c_donhang_id"] + "' and phitang = 0"));
                 }
                 donhang_id = rdh["c_donhang_id"].ToString();
                 string getConsignee = string.Format("select isnull('|| ' + isnull(mota,''), '') from c_donhang where c_donhang_id ='{0}'", rdh["c_donhang_id"]);
