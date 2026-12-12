@@ -37,8 +37,13 @@ These are required to complete prior deposit-allocation and Q/O QR functionality
 - Production `updateCBMCBFPO` SQL trigger is enabled.
 - Production `updateAmount` SQL trigger **exists but is disabled**, unlike the previously tested SQL test environment.
 - Aggregate read-only consistency check: **83 out of 8,814** P/O rows have `totalamount` differing by more than 0.01 from `amount - amount*discount/100`. This is not a proof that the disabled trigger caused each mismatch.
-- Therefore [P/O fee workflow](https://github.com/ngocnhanvo/ancotrading/actions/runs/48976708808) intentionally failed preflight and **did not push** P/O fee code.
-- Pending PO changes are `App_Code/Public.cs -> triggerDonHang`, `Controllers/PhiDonHangController.ashx`, and `PrintControllers/InDonHang/Default.aspx.cs`. This group must remain atomic: changing print without recalculating saved `amount` can leave grid and printed totals different. Assess trigger ownership and downstream payments/discount handling before deciding whether to enable the trigger or implement a verified application-layer update.
+- The initial [P/O fee workflow](https://github.com/ngocnhanvo/ancotrading/actions/runs/48976708808) correctly blocked release due to disabled `updateAmount`. **Superseded by the owner's explicit 2026-12-12 instruction to sync source now and update the production trigger separately later.**
+- **P/O source RELEASED to Azure `master` on 2026-12-12:** [owner-approved guarded workflow #48979646940](https://github.com/ngocnhanvo/ancotrading/actions/runs/48979646940) PASS. Azure parent `c6c8b84ec3aba75eaf90b6af68b77aeadeb56feb`, new verified SHA **`e451a164351d22f3489a3eb228550c5866cfeec7`**, exact source-only files:
+  1. `App_Code/Public.cs`: patch **only** `Public.triggerDonHang()` to exclude allocated fees from `amount` and tolerate empty quantities, preserving Azure Twilio settings/credentials;
+  2. `Controllers/PhiDonHangController.ashx`: update fee allocation, refresh prices, recompute persisted P/O `amount`;
+  3. `PrintControllers/InDonHang/Default.aspx.cs`: exclude already-allocated fee rows from PO export.
+- The release **did not change any SQL trigger, DB schema, production business data, historical PO amount, INV source, or test-only DSDH status**. Read-only preflight confirmed `updateCBMCBFPO` ENABLED, `updateAmount` DISABLED, and 83/8814 existing `totalamount` discrepancies.
+- **OWNER FOLLOW-UP:** inspect/repair/re-enable `dbo.updateAmount` on production separately, and separately assess any historical `totalamount` reconciliation and linked finance records. The newly deployed C# code recalculates `c_donhang.amount` when fee operations are performed, but `totalamount` may remain stale until the DB mechanism is corrected. No live production IIS smoke test or PDF/Excel UAT was done in the release turn.
 
 ## Twilio and INV fee boundaries
 
@@ -50,6 +55,6 @@ These are required to complete prior deposit-allocation and Q/O QR functionality
 
 - **DONE:** production source sync of five verified customs/invoice files, remote SHA readback, schema existence checks for this release.
 - **DONE:** user-approved INV allocated-fee logic synced to Azure `master` at `c6c8b84ec3aba75eaf90b6af68b77aeadeb56feb`, CI/source/DB schema and remote readback PASS; live IIS behavior after sync not independently smoke-tested.
-- **BLOCKED:** P/O allocated-fee release by disabled production `updateAmount` trigger and existing `totalamount` inconsistencies. Must inspect downstream impact and decide safe remediation, then repeat guarded deployment.
+- **DONE (Azure source only):** P/O allocation/Amount/print code pushed as three-file atomic release at `e451a164351d22f3489a3eb228550c5866cfeec7`, readback PASS. **PENDING (user-owned DB):** production `updateAmount` remains disabled, 83 historical discrepancies require review, production IIS QA not performed.
 - **PENDING:** run/review both historical DB migrations in a separately approved production database change; verify production IIS runtime/QA; verify Twilio secret configuration before deploying its related source change.
 - This checkpoint verifies Azure `master`, not live production IIS deployment or runtime UI after release.
