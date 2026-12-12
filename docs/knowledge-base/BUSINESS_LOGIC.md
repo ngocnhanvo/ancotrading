@@ -112,6 +112,24 @@ The allocation calculates per-unit add/subtract fees from active `c_phidonhang` 
 
 ---
 
+## INV — phí P/O chỉ mang sang khi chưa phân bổ (duyệt phát hành 2026-12-12)
+
+**Status: Confirmed — project owner authorized release of the 2026-12-09 tested change on 2026-12-12.**
+
+When **creating a new** Packing List / Invoice from the PO's shipping documents, carry the PO fee into the separate INV fee fields only if the PO fee has **not** already been allocated into order lines:
+
+- `c_phidonhang.daphanbo = 1`: the fee is already accounted for in item prices; exclude it from `c_packinginvoice.giatricong_po`, `giatritru_po`, `diengiaicong_po`, and `diengiaitru_po`.
+- `daphanbo = 0` or `NULL`: preserve existing add/subtract fee and description carryover.
+- Existing/historical INV records are never rewritten by this change. Do not change old INV names or unrelated test-only DSDH states.
+
+**Where implemented:** `Controllers/TaoPackingListController.ashx -> ProcessRequest()`, four fee-aggregate/description queries with `isnull(daphanbo, 0) = 0`. The source flag is set during `Controllers/PhiDonHangController.ashx -> phanBoPhi()`.
+
+**Acceptance evidence from 2026-12-09 local test:** `001/AEPIC-26`: allocated +500 fee resulted in new INV fee = 0; `001/DPI Import-24`: unallocated +200/-1781 were preserved; a historical AEPIC INV remained unchanged. Temporary UAT INV records were cleaned up. Production UI was not independently retested in the release turn.
+
+**Deployment on 2026-12-12:** GitHub `master` patch `2ca7dd9c70a0a07f44c418509ae7b3bf129e2209` was mirrored to Azure DevOps `master` commit `c6c8b84ec3aba75eaf90b6af68b77aeadeb56feb`; schema preflight and remote SHA readback PASS: https://github.com/ngocnhanvo/ancotrading/actions/runs/48977526643 . No SQL migration was required. This is independent of the still-blocked P/O `amount` reconciliation release and the separate `c_packinginvoice_phanbo` deposit ledger migration.
+
+---
+
 ## PO — order-line fee editability
 
 ### `phi` / "Phí cộng" is intended to be editable by default
