@@ -414,6 +414,16 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 
 **UI blocker (new check):** Windows AI Bridge `browser.bridge.status` trả client Chrome đang kết nối nhưng `targets: []`; `browser.active(site=http://localhost/ancotrading/)` trả `TARGET_TAB_NOT_FOUND`. Cần ghim đúng tab AncoTrading đã đăng nhập rồi thử lại ở background (không giành Chrome), xem lưới/Amount, bản in PDF/Excel cho phí phân bổ/chưa phân bổ/hỗn hợp, và dọn đúng popup/Excel do QA mở.
 
+### Production source-release decision — 2026-12-12
+
+**Status: Confirmed (explicit owner instruction):** Deploy the existing **P/O allocated-fee + Amount code** to Azure `master` before changing the SQL `dbo.updateAmount` trigger; the owner will handle the trigger on production later. This decision supersedes the prior automated preflight blocker, **not** the documented historical financial-consistency risks.
+
+- **Released source together:** `App_Code/Public.cs -> Public.triggerDonHang()` (only that method, preserve production Twilio configuration), `Controllers/PhiDonHangController.ashx`, `PrintControllers/InDonHang/Default.aspx.cs`.
+- **Azure verification:** commit `e451a164351d22f3489a3eb228550c5866cfeec7`, parent `c6c8b84ec3aba75eaf90b6af68b77aeadeb56feb`; [three-file guarded release PASS](https://github.com/ngocnhanvo/ancotrading/actions/runs/48979646940). Production SQL was only queried, never altered.
+- **Production DB diagnostic at release:** `updateCBMCBFPO` enabled; `updateAmount` disabled; 83 of 8,814 PO records had `totalamount` differing >0.01 from `amount - amount*discount/100`. The read-only check does not prove what caused each discrepancy.
+- **What remains separate:** SQL trigger investigation/repair by owner; no automatic backfill of old effective orders, which may have deposits/payments; no independent live IIS production UI/PDF acceptance run.
+- **Operational warning:** `c_donhang.amount` can now be recalculated upon PO fee edits/allocation by application code, while `totalamount` may remain outdated until SQL trigger or another verified updater handles it. Do not claim all historical PO grid/print amounts match until data is reconciled.
+
 ### P/O fee — acceptance after local deployment (2026-12-08)
 
 **Status: Verified for allocated-fee draft P/O; other cases pending.** After prior `TARGET_TAB_NOT_FOUND`, pinned-tab Bridge connected in the same task; `browser.active` confirmed signed-in `/ancotrading/Default-Security.aspx`. The agent clicked **NGHIỆP VỤ → P/O**, opened `grid_ds_po`, and read visible `sochungtu,amount` with current grid token. **242/POTTERYPOT-26** displayed **197,800.00**, matching SQL test and the corrected persisted `amount`. Filtering **002/REDFIELD-26** showed **4,910.52**, confirming that already-effective historic P/O is still inconsistent with current recalculated **5,020.52**; no changes were made to that P/O.
