@@ -12,6 +12,14 @@ AncoTrading is a legacy ASP.NET Web Forms / C# application. It uses ASPX/ASCX UI
 
 Production/default branch: `master`.
 
+## SQL environment boundary — verified by project owner (2026-12-12)
+
+**Confirmed:** The true live production SQL database is `ancotrading2026` in an isolated server environment accessed by the owner through Remote Desktop. On 2026-12-12, the owner ran a SQL Server query in that environment and observed `DB_NAME() = ancotrading2026`, `sys.triggers.name = updateAmount`, `is_disabled = 0` (**ENABLED**). The supplied SQL trigger definition recomputes `c_donhang.totalamount` from `amount` and `discount` on INSERT/UPDATE.
+
+**Separate environment:** GitHub Actions could query `ancotrading2019`, which is **not** real production. The generated `docs/database/schema-map.json` explicitly names `ancotrading2019` as its source. Its trigger status, table/column availability, data counts, accounting discrepancies and migrations must **never** be assumed to describe `ancotrading2026`. In particular, the reported 83/8814 historical Amount mismatches and disabled `updateAmount` were from `ancotrading2019` only.
+
+**Verification and access:** GitHub-to-Azure DevOps `master` synchronization verifies only source repository state; it does not establish that IIS at the isolated production host loaded that code, nor verify its SQL state. Do not attempt direct production SQL access or modify its triggers/data through the Actions-linked SQL credentials. Production investigation requires owner-provided evidence or a separately approved secure connection. Do not publish Remote Desktop IP addresses/credentials in public repo documentation.
+
 ## Major areas
 
 ### `App_Code/`
