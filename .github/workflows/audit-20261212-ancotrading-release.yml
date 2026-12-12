@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 20
     env:
       AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
-      AZURE_PAT: \${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
       GH_BASE: 7024407dccf7dbb75e2b219b0bd02d861f07f461
     steps:
       - uses: actions/checkout@v4
@@ -106,9 +106,9 @@ jobs:
       - name: Check relevant production SQL objects without writes
         shell: bash
         env:
-          SQL_SERVER: \${{ secrets.ANCOTRADING_SQL_SERVER }}
-          SQL_USER: \${{ secrets.ANCOTRADING_SQL_USER }}
-          SQL_PASSWORD: \${{ secrets.ANCOTRADING_SQL_PASSWORD }}
+          SQL_SERVER: ${{ secrets.ANCOTRADING_SQL_SERVER }}
+          SQL_USER: ${{ secrets.ANCOTRADING_SQL_USER }}
+          SQL_PASSWORD: ${{ secrets.ANCOTRADING_SQL_PASSWORD }}
         run: |
           set +x
           python3 - <<'PY'
