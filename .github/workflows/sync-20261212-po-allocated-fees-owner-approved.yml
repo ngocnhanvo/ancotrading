@@ -102,12 +102,28 @@ jobs:
           def src(rev,path):
             p=subprocess.run(['git','show',rev+':'+path],cwd=root,capture_output=True)
             return p.stdout if p.returncode==0 else None
+          def decode_source(raw):
+            if raw.startswith(b'\xff\xfe'):return raw[2:].decode('utf-16-le'),'utf-16-le-bom'
+            if raw.startswith(b'\xfe\xff'):return raw[2:].decode('utf-16-be'),'utf-16-be-bom'
+            if raw.startswith(b'\xef\xbb\xbf'):return raw[3:].decode('utf-8'),'utf-8-bom'
+            if b'\x00' in raw[:128]:
+              # Preserve uncommon BOM-less UTF-16 legacy sources.
+              encoding='utf-16-le' if raw[1:128:2].count(0)>raw[0:128:2].count(0) else 'utf-16-be'
+              return raw.decode(encoding),encoding
+            return raw.decode('utf-8'),'utf-8'
           def norm(data):
-            return None if data is None else data.removeprefix(b'\xef\xbb\xbf').replace(b'\r\n',b'\n')
+            if data is None:return None
+            content,encoding=decode_source(data)
+            return content.replace('\r\n','\n').encode('utf-8')
           def restore(data,original):
-            if original.startswith(b'\xef\xbb\xbf'):data=b'\xef\xbb\xbf'+data
-            if original.count(b'\r\n')>max(2,original.count(b'\n')//2):data=data.replace(b'\n',b'\r\n')
-            return data
+            text=data.decode('utf-8')
+            original_text,encoding=decode_source(original)
+            if original_text.count('\r\n')>max(2,original_text.count('\n')//2):
+              text=text.replace('\n','\r\n')
+            if encoding=='utf-16-le-bom':return b'\xff\xfe'+text.encode('utf-16-le')
+            if encoding=='utf-16-be-bom':return b'\xfe\xff'+text.encode('utf-16-be')
+            if encoding=='utf-8-bom':return b'\xef\xbb\xbf'+text.encode('utf-8')
+            return text.encode(encoding)
           modifications=[]
           # Three-file approved bundle. Preserve Azure server-side Twilio settings, do not copy unrelated GH changes.
           for path in files:
