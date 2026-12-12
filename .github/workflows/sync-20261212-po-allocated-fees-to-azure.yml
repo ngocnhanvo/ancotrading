@@ -50,6 +50,13 @@ jobs:
               print('PO_SCHEMA_OK',table)
             cur.execute("SELECT name,is_disabled FROM sys.triggers WHERE name IN ('updateCBMCBFPO','updateAmount')")
             state={r['name'].lower():r['is_disabled'] for r in cur.fetchall()}
+            print('TRIGGER_STATUS_UPDATECBMCBFPO',state.get('updatecbmcbfpo','ABSENT'))
+            print('TRIGGER_STATUS_UPDATEAMOUNT',state.get('updateamount','ABSENT'))
+            cur.execute("""SELECT COUNT(*) AS total,
+                          SUM(CASE WHEN ABS(ISNULL(totalamount,0) - (ISNULL(amount,0) - ISNULL(amount,0)*ISNULL(discount,0)/100.0)) > 0.01 THEN 1 ELSE 0 END) AS difference_count
+                          FROM dbo.c_donhang WHERE amount IS NOT NULL""")
+            summary=cur.fetchone()
+            print('PROD_AMOUNT_TOTALAMOUNT_AGGREGATE',summary['total'],summary['difference_count'])
             assert state.get('updatecbmcbfpo')==0,'PO_PRICE_TRIGGER_NOT_ENABLED'
             assert state.get('updateamount')==0,'PO_AMOUNT_TRIGGER_NOT_ENABLED'
             print('PO_TRIGGER_PREFLIGHT_PASS')
