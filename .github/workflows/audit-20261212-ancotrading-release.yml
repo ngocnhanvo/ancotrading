@@ -1,0 +1,153 @@
+name: Audit outstanding ANCO master deployment and SQL schema (read-only)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/audit-20261212-ancotrading-release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anco-20261212-release-audit
+  cancel-in-progress: false
+
+jobs:
+  audit-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: \${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+      GH_BASE: 7024407dccf7dbb75e2b219b0bd02d861f07f461
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read Azure master and compare only approved business source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT" || { echo "AZURE_CREDENTIAL_MISSING"; exit 1; }
+          AUTH_HEADER="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          git -c "http.extraheader=$AUTH_HEADER" clone --quiet --single-branch --depth 1 --branch master "$AZURE_URL" "$RUNNER_TEMP/azure-master"
+          python3 - <<'PY'
+          import os, subprocess, pathlib, tempfile, hashlib
+          root=pathlib.Path(os.environ['GITHUB_WORKSPACE'])
+          azure=pathlib.Path(os.environ['RUNNER_TEMP'])/'azure-master'
+          base=os.environ['GH_BASE']
+          paths=[
+            'App_Code/AncoPrintProductHelper.cs',
+            'App_Code/Public.cs',
+            'Controllers/PhiDonHangController.ashx',
+            'Controllers/TaoPackingListController.ashx',
+            'PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs',
+            'PrintControllers/InDonHang/Default.aspx.cs',
+            'PrintControllers/InToKhaiHQ/Default.aspx.cs',
+            'PrintControllers/InInvoice/Default.aspx.cs',
+            'PrintControllers/InPO/Invoice.aspx.cs',
+            'PrintControllers/More/print_TTHD.aspx.cs',
+            'PrintControllers/More/print_TTHDVND.aspx.cs',
+            'PrintControllers/More/print_HDNFOBUSD.aspx.cs',
+            'PrintControllers/More/print_HDNFOBVND.aspx.cs',
+            'Views/chungtuxuatkhoNV/master.ascx',
+            'Controllers/HoaDonChiTietController.ashx',
+          ]
+          def show(rev,path):
+            p=subprocess.run(['git','show',rev+':'+path],cwd=root,capture_output=True)
+            return p.stdout if p.returncode==0 else None
+          def norm(data):
+            return None if data is None else data.removeprefix(b'\xef\xbb\xbf').replace(b'\r\n',b'\n')
+          def shortsha(x):
+            return '-' if x is None else hashlib.sha256(x).hexdigest()[:12]
+          azure_head=subprocess.check_output(['git','rev-parse','HEAD'],cwd=azure,text=True).strip()
+          gh_head=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
+          print('AZURE_MASTER_HEAD',azure_head)
+          print('GITHUB_HEAD',gh_head)
+          print('GH_BASE',base)
+          summary=['## Read-only AncoTrading release audit',f'Azure master: {azure_head}',f'GitHub master: {gh_head}','', '| Status | Path | GH new / Azure hash |', '|---|---|---|']
+          findings=[]
+          for path in paths:
+            old=show(base,path);new=show('HEAD',path)
+            target=azure/path;live=target.read_bytes() if target.is_file() else None
+            if new is None: status='NO_GH_FILE'
+            elif norm(live)==norm(new):status='ALREADY_SYNCED'
+            elif norm(old)==norm(new):status='NO_GH_CHANGE'
+            elif live is None and old is None:status='SAFE_NEW_FILE'
+            elif live is None:status='MISSING_AZURE_PATH'
+            elif norm(live)==norm(old):status='READY_EXACT_BASE'
+            elif old is None:status='INDEPENDENT_ADD_CONFLICT'
+            else:
+              with tempfile.TemporaryDirectory() as d:
+                t=pathlib.Path(d)
+                for name,b in (('our',new),('base',old),('their',live)): (t/name).write_bytes(norm(b))
+                m=subprocess.run(['git','merge-file','-p',str(t/'our'),str(t/'base'),str(t/'their')],capture_output=True)
+                status='CLEAN_3WAY_REVIEW' if m.returncode==0 else 'CONFLICT_REQUIRES_REVIEW'
+            print('FILE_STATUS|'+status+'|'+path+'|GH='+shortsha(norm(new))+'|AZURE='+shortsha(norm(live)))
+            summary.append(f'| {status} | {path} | {shortsha(norm(new))} / {shortsha(norm(live))} |')
+            findings.append(status)
+          summary.append('')
+          summary.append('No code, Azure branch, local IIS or database was modified.')
+          pathlib.Path(os.environ['GITHUB_STEP_SUMMARY']).write_text('\n'.join(summary)+'\n')
+          print('AUDIT_STATUS_COUNTS',{s:findings.count(s) for s in set(findings)})
+          PY
+
+  audit-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check 'pymssql==2.3.7'
+      - name: Check relevant production SQL objects without writes
+        shell: bash
+        env:
+          SQL_SERVER: \${{ secrets.ANCOTRADING_SQL_SERVER }}
+          SQL_USER: \${{ secrets.ANCOTRADING_SQL_USER }}
+          SQL_PASSWORD: \${{ secrets.ANCOTRADING_SQL_PASSWORD }}
+        run: |
+          set +x
+          python3 - <<'PY'
+          import os,sys,pymssql
+          if not all(os.getenv(k) for k in ('SQL_SERVER','SQL_USER','SQL_PASSWORD')):
+            print('PROD_SQL_CHECK_BLOCKED_MISSING_CREDENTIALS');sys.exit(1)
+          host=os.environ['SQL_SERVER'].strip();port=None
+          if ',' in host and host.rsplit(',',1)[1].isdigit():
+            host,port=host.rsplit(',',1);port=int(port)
+          kwargs=dict(server=host,user=os.environ['SQL_USER'],password=os.environ['SQL_PASSWORD'],
+                      database='ancotrading2019',login_timeout=12,timeout=20,autocommit=True,as_dict=True)
+          if port:kwargs['port']=str(port)
+          required={
+            'c_phidonhang':['daphanbo','phitang','phi','c_donhang_id'],
+            'c_donhang':['amount','totalamount','discount'],
+            'c_dongdonhang':['giahopdong','phi','phitru'],
+            'c_hoadon_ct':['ten_sanpham'],
+            'md_sanpham':['md_phukien_id'],
+            'c_packinginvoice_phanbo':['c_packinginvoice_id','c_donhang_id','sotienphanbo'],
+            'c_chitietbaogiaqr':['soluong_pallet'],
+          }
+          missing=[]
+          try:
+            with pymssql.connect(**kwargs) as con,con.cursor() as cur:
+              cur.execute('SELECT DB_NAME() AS db');name=cur.fetchone()['db']
+              if name!='ancotrading2019':raise RuntimeError('WRONG_DATABASE')
+              print('PROD_SQL_READONLY_CONNECTED_DATABASE_OK')
+              for table, cols in required.items():
+                cur.execute("""SELECT c.name AS col, t.name AS typename, c.precision, c.scale
+                               FROM sys.columns c JOIN sys.types t ON t.user_type_id=c.user_type_id
+                               WHERE c.object_id=OBJECT_ID(%s, 'U')""",('dbo.'+table,))
+                existing={row['col']:row for row in cur.fetchall()}
+                absent=[c for c in cols if c not in existing]
+                print('PROD_SCHEMA|'+table+'|'+('OK' if not absent else 'MISSING '+','.join(absent)))
+                missing += [table+'.'+c for c in absent]
+              if missing:
+                print('SCHEMA_REQUIRES_REVIEW',','.join(missing))
+              else: print('SCHEMA_FIELDS_PRESENT_FOR_CANDIDATE_RELEASE')
+          except Exception as e:
+            print('PROD_SQL_CHECK_BLOCKED',type(e).__name__)
+            sys.exit(2)
+          PY
