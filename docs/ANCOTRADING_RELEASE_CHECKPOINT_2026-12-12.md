@@ -43,12 +43,13 @@ These are required to complete prior deposit-allocation and Q/O QR functionality
 ## Twilio and INV fee boundaries
 
 - GitHub `App_Code/Public.cs` now expects Twilio secrets in IIS environment or deployment-only Web.config; current Azure runtime secret configuration was **not verified**. Do not blindly replace Azure `Public.cs`: this could disable messaging if production variables are missing. Old Twilio token in history should be revoked/rotated by an authorized operator. No credentials are recorded in this checkpoint.
-- The temporary INV allocated-fee filtering of `Controllers/TaoPackingListController.ashx` was deliberately reverted from both GitHub and Azure on 2026-12-09. It remains **excluded**; do not silently re-enable it under a generic synchronization request.
+- The INV allocated-fee filtering of `Controllers/TaoPackingListController.ashx` was initially reverted on 2026-12-09 pending customer test/approval. The project owner **explicitly approved releasing the previously tested fix on 2026-12-12**. It was restored on GitHub `master` at `2ca7dd9c70a0a07f44c418509ae7b3bf129e2209`, and [guardedly synchronized to Azure `master` with independent remote SHA verification](https://github.com/ngocnhanvo/ancotrading/actions/runs/48977526643) as `c6c8b84ec3aba75eaf90b6af68b77aeadeb56feb`. Scope: exactly four `isnull(daphanbo, 0) = 0` filters when carrying PO fees into **newly created** INV; already-allocated fees are skipped; unallocated fees and historical INV remain unchanged. Production DB schema preflight passed without migration; no production business records were updated. Do not revert this approved release without a new decision.
 - The test-only DSDH/3048/26 effective-state override is **excluded** from release scope; no data writes were made to that document.
 
 ## Completion and next steps
 
 - **DONE:** production source sync of five verified customs/invoice files, remote SHA readback, schema existence checks for this release.
+- **DONE:** user-approved INV allocated-fee logic synced to Azure `master` at `c6c8b84ec3aba75eaf90b6af68b77aeadeb56feb`, CI/source/DB schema and remote readback PASS; live IIS behavior after sync not independently smoke-tested.
 - **BLOCKED:** P/O allocated-fee release by disabled production `updateAmount` trigger and existing `totalamount` inconsistencies. Must inspect downstream impact and decide safe remediation, then repeat guarded deployment.
 - **PENDING:** run/review both historical DB migrations in a separately approved production database change; verify production IIS runtime/QA; verify Twilio secret configuration before deploying its related source change.
 - This checkpoint verifies Azure `master`, not live production IIS deployment or runtime UI after release.
