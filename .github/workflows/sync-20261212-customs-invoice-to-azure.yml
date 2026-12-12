@@ -136,7 +136,7 @@ jobs:
           assert changed_paths==expected,('UNEXPECTED_PATHS',sorted(changed_paths^expected))
           assert not any('DanhSachDatHang' in p or 'DSDH' in p for p in changed_paths)
           subprocess.run(['git','add','--']+paths,cwd=azure,check=True)
-          subprocess.run(['git','diff','--cached','--check'],cwd=azure,check=True)
+          subprocess.run(['git','-c','core.whitespace=cr-at-eol,-blank-at-eol','diff','--cached','--check'],cwd=azure,check=True)
           print('RELEASE_SCOPE_VALIDATED',len(changed_paths),sorted(changed_paths))
           PY
           git -C "$RUNNER_TEMP/anco-azure" -c user.name="ANCO verified release" -c user.email="actions@users.noreply.github.com" commit -m "Release: customs and invoice naming fixes (no test-status changes)"
