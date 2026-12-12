@@ -141,6 +141,9 @@ jobs:
                                FROM sys.columns c JOIN sys.types t ON t.user_type_id=c.user_type_id
                                WHERE c.object_id=OBJECT_ID(%s, 'U')""",('dbo.'+table,))
                 existing={row['col']:row for row in cur.fetchall()}
+                cur.execute("SELECT OBJECT_ID(%s, 'U') AS obj",('dbo.'+table,))
+                obj=cur.fetchone()['obj']
+                print('PROD_TABLE|'+table+'|'+('EXISTS' if obj is not None else 'ABSENT'))
                 absent=[c for c in cols if c not in existing]
                 print('PROD_SCHEMA|'+table+'|'+('OK' if not absent else 'MISSING '+','.join(absent)))
                 missing += [table+'.'+c for c in absent]
