@@ -66,6 +66,11 @@ jobs:
           print("SOURCE_PATCH_VALIDATED")
           PY
 
+      - name: Pin Python with SQL Server client wheel
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Verify production INV fee columns (read-only)
         shell: bash
         env:
