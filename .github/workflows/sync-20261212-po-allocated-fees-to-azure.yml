@@ -1,0 +1,153 @@
+name: Sync AncoTrading allocated P-O fee fix to Azure master (guarded)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/sync-20261212-po-allocated-fees-to-azure.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anco-20261212-po-fees-release
+  cancel-in-progress: false
+
+jobs:
+  verify-production-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check 'pymssql==2.3.7'
+      - name: Verify P-O fee columns and price trigger without modifying production
+        shell: bash
+        env:
+          SQL_SERVER: ${{ secrets.ANCOTRADING_SQL_SERVER }}
+          SQL_USER: ${{ secrets.ANCOTRADING_SQL_USER }}
+          SQL_PASSWORD: ${{ secrets.ANCOTRADING_SQL_PASSWORD }}
+        run: |
+          set +x
+          python3 - <<'PY'
+          import os,pymssql
+          assert all(os.getenv(k) for k in ('SQL_SERVER','SQL_USER','SQL_PASSWORD')),'NO_SQL_CREDS'
+          server=os.environ['SQL_SERVER'].strip();port=None
+          if ',' in server and server.rsplit(',',1)[1].isdigit():server,port=server.rsplit(',',1);port=int(port)
+          kw=dict(server=server,user=os.environ['SQL_USER'],password=os.environ['SQL_PASSWORD'],database='ancotrading2019',login_timeout=12,timeout=20,autocommit=True,as_dict=True)
+          if port:kw['port']=str(port)
+          needed={'dbo.c_phidonhang':['daphanbo','phi','phitang','c_donhang_id'],
+                  'dbo.c_dongdonhang':['giahopdong','phi','phitru','soluong','c_donhang_id'],
+                  'dbo.c_donhang':['amount','totalamount','discount','c_donhang_id']}
+          with pymssql.connect(**kw) as con,con.cursor() as cur:
+            cur.execute('SELECT DB_NAME() AS db');assert cur.fetchone()['db']=='ancotrading2019','WRONG_DB'
+            for table,cols in needed.items():
+              cur.execute("SELECT name FROM sys.columns WHERE object_id=OBJECT_ID(%s,'U')",(table,))
+              present={r['name'] for r in cur.fetchall()}
+              assert set(cols)<=present,'MISSING_SQL_COLUMNS_'+table
+              print('PO_SCHEMA_OK',table)
+            cur.execute("SELECT name,is_disabled FROM sys.triggers WHERE name IN ('updateCBMCBFPO','updateAmount')")
+            state={r['name'].lower():r['is_disabled'] for r in cur.fetchall()}
+            assert state.get('updatecbmcbfpo')==0,'PO_PRICE_TRIGGER_NOT_ENABLED'
+            assert state.get('updateamount')==0,'PO_AMOUNT_TRIGGER_NOT_ENABLED'
+            print('PO_TRIGGER_PREFLIGHT_PASS')
+          PY
+
+  deploy-fee-source:
+    needs: verify-production-schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+      EXPECTED_AZURE_HEAD: c424a94b91111c2ac8c4a84f3b3150799aa9dbf5
+      GH_BASE: 7024407dccf7dbb75e2b219b0bd02d861f07f461
+      GH_SOURCE: 5cfc6dc7ac7a24b25ad94bf6d4a5c1f73852150b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Clone Azure master and verify expected parent revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT" || exit 1
+          AUTH_HEADER="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          git -c "http.extraheader=$AUTH_HEADER" clone --quiet --single-branch --depth 1 --branch master "$AZURE_URL" "$RUNNER_TEMP/anco-azure"
+          current="$(git -C "$RUNNER_TEMP/anco-azure" rev-parse HEAD)"
+          echo "AZURE_BEFORE=$current"
+          test "$current" = "$EXPECTED_AZURE_HEAD" || { echo "AZURE_CHANGED_ABORT"; exit 1; }
+      - name: Apply guarded P-O source only and retain Azure Twilio configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,subprocess,os
+          root=pathlib.Path(os.environ['GITHUB_WORKSPACE'])
+          azure=pathlib.Path(os.environ['RUNNER_TEMP'])/'anco-azure'
+          base=os.environ['GH_BASE'];target=os.environ['GH_SOURCE']
+          files=['App_Code/Public.cs','Controllers/PhiDonHangController.ashx','PrintControllers/InDonHang/Default.aspx.cs']
+          def src(rev,path):
+            p=subprocess.run(['git','show',rev+':'+path],cwd=root,capture_output=True)
+            return p.stdout if p.returncode==0 else None
+          def norm(data):
+            return None if data is None else data.removeprefix(b'\xef\xbb\xbf').replace(b'\r\n',b'\n')
+          def restore(data,original):
+            if original.startswith(b'\xef\xbb\xbf'):data=b'\xef\xbb\xbf'+data
+            if original.count(b'\r\n')>max(2,original.count(b'\n')//2):data=data.replace(b'\n',b'\r\n')
+            return data
+          modifications=[]
+          for path in files:
+            dest=azure/path
+            actual=dest.read_bytes() if dest.is_file() else None
+            prior=src(base,path);updated=src(target,path)
+            if any(v is None for v in (actual,prior,updated)):raise RuntimeError('FILE_MISSING_'+path)
+            if norm(actual)!=norm(prior):raise RuntimeError('AZURE_CONFLICT_'+path)
+            if path=='App_Code/Public.cs':
+              signature=b'    public static string triggerDonHang('
+              next_method=b'    public static List<nhanvien> layTruongBoPhan('
+              before=norm(actual);after=norm(updated)
+              assert before.count(signature)==after.count(signature)==1
+              a=before.index(signature);b=before.index(next_method,a)
+              c=after.index(signature);d=after.index(next_method,c)
+              merged=before[:a]+after[c:d]+before[b:]
+              assert merged!=before
+              assert merged[:a]==before[:a] and merged[a+len(after[c:d]):]==before[b:]
+              data=restore(merged,actual)
+              print('PO_AMOUNT_METHOD_ONLY_PRESERVED_EXISTING_TWILIO_SETTINGS')
+            else:
+              data=restore(norm(updated),actual)
+            modifications.append((path,data))
+          for path,data in modifications:(azure/path).write_bytes(data)
+          modified=set(subprocess.check_output(['git','status','--porcelain','--untracked-files=all'],cwd=azure,text=True).splitlines())
+          actual_paths={x[3:] for x in modified}
+          assert actual_paths==set(files),'UNEXPECTED_MODIFIED_PATHS'
+          assert not any('DanhSachDatHang' in p or 'TaoPackingList' in p for p in actual_paths)
+          subprocess.run(['git','add','--']+files,cwd=azure,check=True)
+          subprocess.run(['git','-c','core.whitespace=cr-at-eol,-blank-at-eol','diff','--cached','--check'],cwd=azure,check=True)
+          print('PO_FEE_RELEASE_SCOPE_VERIFIED',sorted(actual_paths))
+          PY
+          git -C "$RUNNER_TEMP/anco-azure" -c user.name="ANCO verified release" -c user.email="actions@users.noreply.github.com" commit -m "Release: PO allocated fee amounts and print rules (retain existing Twilio settings)"
+      - name: Push only reviewed P-O files to Azure master and verify new head
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/anco-azure"
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_AZURE_HEAD"
+          AUTH_HEADER="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          git -c "http.extraheader=$AUTH_HEADER" push origin HEAD:refs/heads/master
+          remote="$(git -c "http.extraheader=$AUTH_HEADER" ls-remote origin refs/heads/master | cut -f1)"
+          local_sha="$(git rev-parse HEAD)"
+          test "$remote" = "$local_sha"
+          echo "PO_AZURE_AFTER_VERIFIED=$remote"
+          {
+            echo "## Verified P-O fee source sync"
+            echo "Azure before: \`$EXPECTED_AZURE_HEAD\`"
+            echo "Azure after: \`$remote\`"
+            echo "Synchronized: PO allocated-fee recalculation, fee controller, PO print."
+            echo "Excluded: test-only DSDH, DB writes, old P-O data backfill, INV fee rollback."
+            echo "Twilio: existing Azure configuration unchanged; secure migration requires separate credential readiness audit."
+          } >> "$GITHUB_STEP_SUMMARY"
