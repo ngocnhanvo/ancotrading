@@ -1,0 +1,162 @@
+name: Sync verified AncoTrading invoice and customs fixes to Azure master
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/sync-20261212-customs-invoice-to-azure.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anco-20261212-customs-invoice-release
+  cancel-in-progress: false
+
+jobs:
+  schema-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check 'pymssql==2.3.7'
+      - name: Verify invoice/customs dependencies in production database (read only)
+        shell: bash
+        env:
+          SQL_SERVER: ${{ secrets.ANCOTRADING_SQL_SERVER }}
+          SQL_USER: ${{ secrets.ANCOTRADING_SQL_USER }}
+          SQL_PASSWORD: ${{ secrets.ANCOTRADING_SQL_PASSWORD }}
+        run: |
+          set +x
+          python3 - <<'PY'
+          import os,sys,pymssql
+          assert all(os.getenv(k) for k in ('SQL_SERVER','SQL_USER','SQL_PASSWORD')),'MISSING_SQL_CREDENTIALS'
+          host=os.environ['SQL_SERVER'].strip();port=None
+          if ',' in host and host.rsplit(',',1)[1].isdigit():
+            host,port=host.rsplit(',',1);port=int(port)
+          opts=dict(server=host,user=os.environ['SQL_USER'],password=os.environ['SQL_PASSWORD'],database='ancotrading2019',login_timeout=12,timeout=20,autocommit=True,as_dict=True)
+          if port:opts['port']=str(port)
+          required={
+            'dbo.md_bo':['md_bo_id','ma_bo','ma_bo_cha'],
+            'dbo.md_bo_chitiet':['md_bo_chitiet_id','md_bo_id'],
+            'dbo.md_sanpham':['md_phukien_id'],
+            'dbo.md_phukien':['md_phukien_id'],
+            'dbo.md_chucnang':['md_chucnang_id'],
+            'dbo.md_chungloai':['md_chungloai_id'],
+            'dbo.c_hoadon_ct':['ten_sanpham']
+          }
+          with pymssql.connect(**opts) as con,con.cursor() as cur:
+            cur.execute("SELECT DB_NAME() AS db")
+            assert cur.fetchone()['db']=='ancotrading2019','WRONG_DATABASE'
+            for table,cols in required.items():
+              cur.execute("SELECT c.name FROM sys.columns c WHERE c.object_id=OBJECT_ID(%s,'U')",(table,))
+              present={r['name'] for r in cur.fetchall()}
+              missing=set(cols)-present
+              print('SCHEMA|'+table+'|'+('OK' if not missing else 'MISSING_COLUMNS'))
+              if missing:raise RuntimeError('REQUIRED_SCHEMA_MISSING_'+table)
+            print('CUSTOMS_INVOICE_SCHEMA_PREFLIGHT_PASS')
+          PY
+
+  sync-source:
+    needs: schema-preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+      EXPECTED_AZURE_HEAD: 43c33f8a20426b8664702076fc3bc6aaa39bebd8
+      GH_BASE: 7024407dccf7dbb75e2b219b0bd02d861f07f461
+      GH_SOURCE: 5cfc6dc7ac7a24b25ad94bf6d4a5c1f73852150b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Clone expected Azure master with credential only in process memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT" || exit 1
+          AUTH_HEADER="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          git -c "http.extraheader=$AUTH_HEADER" clone --quiet --depth 1 --single-branch --branch master "$AZURE_URL" "$RUNNER_TEMP/anco-azure"
+          current="$(git -C "$RUNNER_TEMP/anco-azure" rev-parse HEAD)"
+          echo "AZURE_BEFORE=$current"
+          test "$current" = "$EXPECTED_AZURE_HEAD" || { echo "AZURE_CHANGED_ABORT_NO_PUSH"; exit 1; }
+      - name: Apply exact reviewed paths only, do not transfer test-only business status
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,subprocess,pathlib
+          gh=pathlib.Path(os.environ['GITHUB_WORKSPACE'])
+          azure=pathlib.Path(os.environ['RUNNER_TEMP'])/'anco-azure'
+          base=os.environ['GH_BASE'];rev=os.environ['GH_SOURCE']
+          paths=[
+            'App_Code/AncoPrintProductHelper.cs',
+            'Controllers/TaoPackingListController.ashx',
+            'PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs',
+            'PrintControllers/InToKhaiHQ/Default.aspx.cs',
+            'Views/chungtuxuatkhoNV/master.ascx',
+          ]
+          def src(revision,path):
+            result=subprocess.run(['git','show',revision+':'+path],cwd=gh,capture_output=True)
+            return result.stdout if result.returncode==0 else None
+          def normalized(data):
+            return None if data is None else data.removeprefix(b'\xef\xbb\xbf').replace(b'\r\n',b'\n')
+          pending=[]
+          for path in paths:
+            old=src(base,path);new=src(rev,path)
+            dest=azure/path
+            live=dest.read_bytes() if dest.is_file() else None
+            if new is None:raise RuntimeError('MISSING_APPROVED_SOURCE_'+path)
+            if normalized(live)==normalized(new):
+              print('ALREADY_SYNCED',path);continue
+            if old is None and live is None:pass
+            elif normalized(live)==normalized(old):pass
+            else:raise RuntimeError('AZURE_BASE_CONFLICT_ABORT_'+path)
+            data=new
+            if live is not None:
+              normalized_new=normalized(new)
+              if live.startswith(b'\xef\xbb\xbf'):normalized_new=b'\xef\xbb\xbf'+normalized_new
+              if live.count(b'\r\n')>max(2,live.count(b'\n')//2):
+                normalized_new=normalized_new.replace(b'\n',b'\r\n')
+              data=normalized_new
+            pending.append((path,data))
+          assert len(pending)==5,'UNEXPECTED_DEPLOY_SCOPE'
+          for path,data in pending:
+            dst=azure/path
+            dst.parent.mkdir(parents=True,exist_ok=True)
+            dst.write_bytes(data)
+          expected=set(paths)
+          changed=set(subprocess.check_output(['git','status','--porcelain','--untracked-files=all'],cwd=azure,text=True).splitlines())
+          changed_paths={row[3:] for row in changed}
+          assert changed_paths==expected,('UNEXPECTED_PATHS',sorted(changed_paths^expected))
+          assert not any('DanhSachDatHang' in p or 'DSDH' in p for p in changed_paths)
+          subprocess.run(['git','add','--']+paths,cwd=azure,check=True)
+          subprocess.run(['git','diff','--cached','--check'],cwd=azure,check=True)
+          print('RELEASE_SCOPE_VALIDATED',len(changed_paths),sorted(changed_paths))
+          PY
+          git -C "$RUNNER_TEMP/anco-azure" -c user.name="ANCO verified release" -c user.email="actions@users.noreply.github.com" commit -m "Release: customs and invoice naming fixes (no test-status changes)"
+      - name: Push only to Azure master and verify remote SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/anco-azure"
+          before="$EXPECTED_AZURE_HEAD"
+          test "$(git rev-parse HEAD^)" = "$before"
+          AUTH_HEADER="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          git -c "http.extraheader=$AUTH_HEADER" push origin HEAD:refs/heads/master
+          remote="$(git -c "http.extraheader=$AUTH_HEADER" ls-remote origin refs/heads/master | cut -f1)"
+          local_sha="$(git rev-parse HEAD)"
+          test "$remote" = "$local_sha" || { echo "REMOTE_VERIFICATION_FAILED"; exit 1; }
+          echo "AZURE_AFTER_VERIFIED=$remote"
+          {
+            echo "## Verified AncoTrading release to Azure master"
+            echo "Before: \`$before\`"
+            echo "After: \`$remote\`"
+            echo "Scope: 5 files (customs, new invoice names, print UI)."
+            echo "Excluded: DSDH test-only state, DB writes, allocated-fee P/O and Twilio."
+          } >> "$GITHUB_STEP_SUMMARY"
