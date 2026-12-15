@@ -64,9 +64,10 @@ jobs:
               'ir.GetCell(8).CellStyle = styleNumber0Border12;',
               'hssfworkbook.SetPrintArea(0, 0, 8, 0, r);'
           ]
-          for s in required:assert s in b,('M2_CONTRACT_MISSING',s)
-          assert 'AncoPrintProductHelper.GetPiecesPerProduct(' in b,'PIECE_FORMULA_SOURCE_MISSING'
-          assert 's1.GetRow(13).CreateCell(5).SetCellValue("T\\u1ed5ng' not in b,'OLD_F_COLUMN_HEADER_PRESENT'
+          full_text='\n'.join(b)
+          for s in required:assert s in full_text,('M2_CONTRACT_MISSING',s)
+          assert 'AncoPrintProductHelper.GetPiecesPerProduct(' in full_text,'PIECE_FORMULA_SOURCE_MISSING'
+          assert 's1.GetRow(13).CreateCell(5).SetCellValue("T\\u1ed5ng' not in full_text,'OLD_F_COLUMN_HEADER_PRESENT'
           print('APPROVED_SOURCE_DELTA_PASS: 11 replacements, M2 9-column layout, no new DB or business logic')
           PY
 
