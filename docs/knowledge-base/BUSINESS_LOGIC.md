@@ -296,6 +296,8 @@ Do not reverse-engineer all of these merely to fill documentation. Add them when
 
 ### Tổng số lượng cái
 
+- **Vị trí mẫu in xác nhận ngày 15/12/2026:** Trên **Danh mục khai hải quan (Mẫu 2)**, cột `Tổng số lượng cái` là cột **cuối cùng (I)**, ngay sau `Thành tiền` (H). Không thêm cột mới và không thay đổi công thức quy đổi hay mẫu `In Tờ Khai Hải Quan`. Thứ tự các cột E-I: `Số lượng`, `Đơn vị tính`, `Đơn giá`, `Thành tiền`, `Tổng số lượng cái`. Where implemented: `PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs` → dòng tiêu đề bảng và dòng xuất chi tiết Excel.
+
 - Mã bộ của sản phẩm lấy từ 2 ký tự vị trí 10–11 của mã sản phẩm.
 - Số cái trong một bộ được lấy từ **số dòng `md_bo_chitiet` của `md_bo.ma_bo`**, không hard-code theo tên S/L/B/X.
 - Nếu đơn vị là `Cái`, hoặc không tìm được cấu hình bộ hợp lệ, hệ số là 1.

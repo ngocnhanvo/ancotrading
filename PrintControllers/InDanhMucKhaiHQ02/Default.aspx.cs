@@ -478,16 +478,16 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
         s1.GetRow(13).CreateCell(4).SetCellValue("S\u1ed1 l\u01b0\u1ee3ng");
         s1.GetRow(13).GetCell(4).CellStyle = styleCenterBorder12Bold;
 
-        s1.GetRow(13).CreateCell(5).SetCellValue("T\u1ed5ng s\u1ed1 l\u01b0\u1ee3ng c\u00e1i");
+        s1.GetRow(13).CreateCell(5).SetCellValue("\u0110\u01a1n v\u1ecb t\u00ednh");
         s1.GetRow(13).GetCell(5).CellStyle = styleCenterBorder12Bold;
 
-        s1.GetRow(13).CreateCell(6).SetCellValue("\u0110\u01a1n v\u1ecb t\u00ednh");
+        s1.GetRow(13).CreateCell(6).SetCellValue("\u0110\u01a1n gi\u00e1");
         s1.GetRow(13).GetCell(6).CellStyle = styleCenterBorder12Bold;
 
-        s1.GetRow(13).CreateCell(7).SetCellValue("\u0110\u01a1n gi\u00e1");
+        s1.GetRow(13).CreateCell(7).SetCellValue("Th\u00e0nh ti\u1ec1n");
         s1.GetRow(13).GetCell(7).CellStyle = styleCenterBorder12Bold;
 
-        s1.GetRow(13).CreateCell(8).SetCellValue("Th\u00e0nh ti\u1ec1n");
+        s1.GetRow(13).CreateCell(8).SetCellValue("T\u1ed5ng s\u1ed1 l\u01b0\u1ee3ng c\u00e1i");
         s1.GetRow(13).GetCell(8).CellStyle = styleCenterBorder12Bold;
         
 
@@ -680,10 +680,10 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
                 double soLuong = double.Parse(g_dt["soluong"].ToString());
                 int soCaiTrongBo = AncoPrintProductHelper.GetPiecesPerProduct(g_dt["ma_sanpham"].ToString(), pieceCountBySet, g_dt["bocai_tv"].ToString());
                 ir.CreateCell(4).SetCellValue(soLuong);
-                ir.CreateCell(5).SetCellValue(soLuong * soCaiTrongBo);
-                ir.CreateCell(6).SetCellValue(g_dt["ten_dvt"].ToString());
-                ir.CreateCell(7).SetCellValue(double.Parse(g_dt["gia"].ToString()));
-                ir.CreateCell(8).SetCellValue(double.Parse(g_dt["thanhtien"].ToString()));
+                ir.CreateCell(5).SetCellValue(g_dt["ten_dvt"].ToString());
+                ir.CreateCell(6).SetCellValue(double.Parse(g_dt["gia"].ToString()));
+                ir.CreateCell(7).SetCellValue(double.Parse(g_dt["thanhtien"].ToString()));
+                ir.CreateCell(8).SetCellValue(soLuong * soCaiTrongBo);
 
                 //ir.CreateCell(15).SetCellValue(double.Parse(g_dt["soluong"].ToString()));
 
@@ -692,10 +692,10 @@ public partial class PrintControllers_InDanhMucKhaiHQ02_Default : System.Web.UI.
                 ir.GetCell(2).CellStyle = styleBorder12;
                 ir.GetCell(3).CellStyle = styleBorder12;
                 ir.GetCell(4).CellStyle = styleNumber0Border12;
-                ir.GetCell(5).CellStyle = styleNumber0Border12;
-                ir.GetCell(6).CellStyle = styleBorder12;
+                ir.GetCell(5).CellStyle = styleBorder12;
+                ir.GetCell(6).CellStyle = styleNumber0i00Border12;
                 ir.GetCell(7).CellStyle = styleNumber0i00Border12;
-                ir.GetCell(8).CellStyle = styleNumber0i00Border12;
+                ir.GetCell(8).CellStyle = styleNumber0Border12;
             }
             r++;
             int count = 0;
