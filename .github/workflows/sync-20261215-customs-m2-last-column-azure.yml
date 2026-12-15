@@ -1,0 +1,165 @@
+name: Release accepted customs M2 final-piece column to Azure master
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/sync-20261215-customs-m2-last-column-azure.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anco-azure-source-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AZURE_URL: https://dev.azure.com/vongocnhancd10cntt2/AncoTrading/_git/AncoTrading
+      AZURE_PAT: ${{ secrets.AZURE_DEVOPS_PAT || secrets.AZDO_PAT || secrets.ADO_PAT || secrets.AZURE_PAT || secrets.AZURE_DEVOPS_TOKEN }}
+      GH_BASE: 0f72feefc9488e84b92b20754ea0a503186db476
+      GH_TARGET: 723ff79f69e43ef4dd63df60dcd11df2c31c78d0
+      RELEASE_PATH: PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs
+    steps:
+      - name: Checkout approved GitHub source and historical base
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the source delta is only the 11 reviewed replacements
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,subprocess
+          path=os.environ['RELEASE_PATH'];before=os.environ['GH_BASE'];after=os.environ['GH_TARGET']
+          def blob(sha):
+              return subprocess.check_output(['git','show',f'{sha}:{path}'])
+          def norm(data):
+              return data.removeprefix(b'\xef\xbb\xbf').replace(b'\r\n',b'\n').replace(b'\r',b'\n')
+          a=norm(blob(before)).decode('utf-8').splitlines()
+          b=norm(blob(after)).decode('utf-8').splitlines()
+          assert len(a)==len(b),'UNEXPECTED_SOURCE_LINE_COUNT_CHANGE'
+          changes=[(old,new) for old,new in zip(a,b) if old!=new]
+          assert len(changes)==11,('UNEXPECTED_SOURCE_CHANGE_COUNT',len(changes))
+          for old,new in changes:
+              assert ('CreateCell(' in old and 'CreateCell(' in new) or ('CellStyle' in old and 'CellStyle' in new),'OUTSIDE_REVIEWED_COLUMN_STATEMENTS'
+          required=[
+              's1.GetRow(13).CreateCell(5).SetCellValue("\\u0110\\u01a1n v\\u1ecb t\\u00ednh");',
+              's1.GetRow(13).CreateCell(6).SetCellValue("\\u0110\\u01a1n gi\\u00e1");',
+              's1.GetRow(13).CreateCell(7).SetCellValue("Th\\u00e0nh ti\\u1ec1n");',
+              's1.GetRow(13).CreateCell(8).SetCellValue("T\\u1ed5ng s\\u1ed1 l\\u01b0\\u1ee3ng c\\u00e1i");',
+              'ir.CreateCell(4).SetCellValue(soLuong);',
+              'ir.CreateCell(5).SetCellValue(g_dt["ten_dvt"].ToString());',
+              'ir.CreateCell(6).SetCellValue(double.Parse(g_dt["gia"].ToString()));',
+              'ir.CreateCell(7).SetCellValue(double.Parse(g_dt["thanhtien"].ToString()));',
+              'ir.CreateCell(8).SetCellValue(soLuong * soCaiTrongBo);',
+              'ir.GetCell(5).CellStyle = styleBorder12;',
+              'ir.GetCell(6).CellStyle = styleNumber0i00Border12;',
+              'ir.GetCell(7).CellStyle = styleNumber0i00Border12;',
+              'ir.GetCell(8).CellStyle = styleNumber0Border12;',
+              'hssfworkbook.SetPrintArea(0, 0, 8, 0, r);'
+          ]
+          for s in required:assert s in b,('M2_CONTRACT_MISSING',s)
+          assert 'AncoPrintProductHelper.GetPiecesPerProduct(' in b,'PIECE_FORMULA_SOURCE_MISSING'
+          assert 's1.GetRow(13).CreateCell(5).SetCellValue("T\\u1ed5ng' not in b,'OLD_F_COLUMN_HEADER_PRESENT'
+          print('APPROVED_SOURCE_DELTA_PASS: 11 replacements, M2 9-column layout, no new DB or business logic')
+          PY
+
+      - name: Clone live Azure master without storing credentials on disk
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_PAT" || { echo 'AZURE_CREDENTIAL_NOT_AVAILABLE'; exit 1; }
+          AUTH_HEADER="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          git -c "http.extraheader=$AUTH_HEADER" clone --quiet --depth 1 --single-branch --branch master "$AZURE_URL" "$RUNNER_TEMP/anco-azure"
+          git -C "$RUNNER_TEMP/anco-azure" rev-parse HEAD > "$RUNNER_TEMP/anco-azure-before.sha"
+          echo "AZURE_BEFORE=$(cat "$RUNNER_TEMP/anco-azure-before.sha")"
+
+      - name: Guard source identity and copy only the reviewed M2 print source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,subprocess,os
+          gh=pathlib.Path(os.environ['GITHUB_WORKSPACE'])
+          az=pathlib.Path(os.environ['RUNNER_TEMP'])/'anco-azure'
+          path=os.environ['RELEASE_PATH']
+          def raw(sha):
+              return subprocess.check_output(['git','show',sha+':'+path],cwd=gh)
+          def norm(b):
+              return b.removeprefix(b'\xef\xbb\xbf').replace(b'\r\n',b'\n').replace(b'\r',b'\n')
+          dest=az/path
+          assert dest.is_file(), 'AZURE_TARGET_FILE_MISSING_ABORT'
+          actual=dest.read_bytes()
+          old=raw(os.environ['GH_BASE'])
+          desired=raw(os.environ['GH_TARGET'])
+          existing=norm(actual);prior=norm(old);target=norm(desired)
+          if existing==target:
+              print('AZURE_M2_ALREADY_AT_APPROVED_VERSION')
+          elif existing!=prior:
+              raise RuntimeError('AZURE_M2_BASE_CONFLICT_ABORT_NO_WRITE')
+          else:
+              data=target
+              if actual.count(b'\r\n')>max(2,actual.count(b'\n')//2):data=data.replace(b'\n',b'\r\n')
+              if actual.startswith(b'\xef\xbb\xbf'):data=b'\xef\xbb\xbf'+data
+              dest.write_bytes(data)
+              print('AZURE_M2_PATCH_APPLIED_ONE_FILE_ONLY')
+          assert norm(dest.read_bytes())==target,'AZURE_M2_STAGED_READBACK_MISMATCH'
+          status=subprocess.check_output(['git','status','--porcelain','--untracked-files=all'],cwd=az,text=True).splitlines()
+          changed={row[3:] for row in status}
+          assert changed in (set(),{path}),('OUTSIDE_M2_SCOPE_ABORT',sorted(changed))
+          subprocess.run(['git','add','--',path],cwd=az,check=True)
+          subprocess.run(['git','-c','core.whitespace=cr-at-eol,-blank-at-eol','diff','--cached','--check'],cwd=az,check=True)
+          print('AZURE_RELEASE_SCOPE_PASS:',sorted(changed))
+          PY
+
+      - name: Commit, push fast-forward to Azure master and read back remote head
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/anco-azure"
+          before="$(cat "$RUNNER_TEMP/anco-azure-before.sha")"
+          if ! git diff --cached --quiet; then
+            git -c user.name="ANCO verified release" -c user.email="actions@users.noreply.github.com" commit -m "Release: move total pieces after amount in customs list M2"
+          else
+            echo 'ALREADY_RELEASED_NO_NEW_COMMIT'
+          fi
+          changed="$(git diff-tree --no-commit-id --name-only -r HEAD | wc -l)"
+          AUTH_HEADER="Authorization: Basic $(printf ':%s' "$AZURE_PAT" | base64 -w0)"
+          remote_before="$(git -c "http.extraheader=$AUTH_HEADER" ls-remote origin refs/heads/master | cut -f1)"
+          test "$remote_before" = "$before" || { echo 'AZURE_MASTER_MOVED_ABORT_NO_PUSH'; exit 1; }
+          after="$(git rev-parse HEAD)"
+          if [ "$after" != "$before" ]; then
+            test "$changed" -eq 1 || { echo 'RELEASE_COMMIT_MULTI_FILE_ABORT'; exit 1; }
+            test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = "$RELEASE_PATH" || { echo 'UNEXPECTED_SOURCE_FILE_ABORT'; exit 1; }
+            test "$(git rev-parse HEAD^)" = "$before" || { echo 'NOT_FAST_FORWARD_ABORT'; exit 1; }
+            git -c "http.extraheader=$AUTH_HEADER" push origin HEAD:refs/heads/master
+          fi
+          remote_after="$(git -c "http.extraheader=$AUTH_HEADER" ls-remote origin refs/heads/master | cut -f1)"
+          test "$remote_after" = "$after" || { echo 'AZURE_REMOTE_SHA_READBACK_FAIL'; exit 1; }
+          python3 - <<'PY'
+          import os,subprocess,pathlib
+          local=pathlib.Path(os.environ['RUNNER_TEMP'])/'anco-azure'
+          source=pathlib.Path(os.environ['GITHUB_WORKSPACE'])
+          p=os.environ['RELEASE_PATH']
+          def norm(x):return x.removeprefix(b'\xef\xbb\xbf').replace(b'\r\n',b'\n').replace(b'\r',b'\n')
+          approved=subprocess.check_output(['git','show',os.environ['GH_TARGET']+':'+p],cwd=source)
+          live=subprocess.check_output(['git','show','HEAD:'+p],cwd=local)
+          assert norm(live)==norm(approved),'AZURE_GIT_BLOB_READBACK_FAIL'
+          print('AZURE_M2_CONTENT_READBACK_PASS')
+          PY
+          echo "AZURE_MASTER_AFTER_VERIFIED=$remote_after"
+          {
+            echo '## AncoTrading M2 source-only production release'
+            echo "Azure master before: \`$before\`"
+            echo "Azure master verified after: \`$remote_after\`"
+            echo 'Scope: one file — PrintControllers/InDanhMucKhaiHQ02/Default.aspx.cs.'
+            echo 'Layout: E quantity, F unit, G unit price, H amount, I total pieces.'
+            echo 'No SQL writes, schema migrations, changes to other print templates or IIS runtime actions.'
+            echo 'Azure source sync does not by itself prove live isolated production IIS deployment.'
+          } >> "$GITHUB_STEP_SUMMARY"
